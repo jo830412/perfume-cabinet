@@ -1,6 +1,6 @@
 # 香水櫃 交接文件
 
-> 最後更新：2026-11-24。上線版號顯示在 App 上方。
+> 最後更新：2026-11-30。上線版號顯示在 App 上方。
 > 給接手的開發者或 AI（例如 Codex）。改程式前請先讀完「0. 先讀這裡」和「2. 推薦邏輯」。
 
 ---
@@ -9,7 +9,7 @@
 
 **以下是使用者刻意拿掉的，不要再加回或建議加回：**
 - 推薦的「輪替」：最近噴過扣分、很久沒噴加分（commit `423de61`）
-- 剩量「少」的香水降低推薦
+- 詳情頁的剩量級距（滿、多、半、少）與剩量推薦權重。
 - 櫃位顯示（第幾排第幾罐）
 - 今日卡片上的「取消最後一筆」「標記用完」按鈕（刪紀錄改到紀錄頁，標記用完改到詳情頁）
 - 手動調溫度、手動切換雨天（天氣全自動）
@@ -153,6 +153,7 @@
 - 每筆資料都有 `t`（修改時間）。同步時每筆各自比 `t`，新的勝出；刪除是寫入 `del:true`，資料不會真的被移除
 - 一天可以記錄多筆（補香）。舊資料是一天一筆、以日期當 id，程式會照樣沿用
 - 香水的主要欄位：`brand, name, conc, families, accords:[[key,%]], seasons:{spring,summer,fall,winter,day,night}, strength, longevity, votes, notes, occ:[...], rating, remaining, photo, source（Fragrantica 網址）, own?:"wish"|"tried", triedOn?, detailsVer?`
+- `remaining` 保留與舊備份相容的欄位。`"empty"` 表示已用完，其他舊值視為現有。
 - `b` = 這支是網站內建的、它的資料版本；使用者自己完整編輯過後就會拿掉
 
 ### 3.2 網站資料（`perfumes.json`）
@@ -166,7 +167,7 @@
 | `replaces`、`variants` | Codex 加的版本更正資料 |
 
 合併順序：
-1. `Store.mergeBundle`：`version` 改變時更新內建香水，但保留 `USER_FIELDS`（評分、剩量、場合、照片等使用者的設定）
+1. `Store.mergeBundle`：`version` 改變時更新內建香水，但保留 `USER_FIELDS`（評分、用完狀態、場合、照片等使用者的設定）
 2. `Store.applyDetails`：香水的 Fragrantica 網址 ID 對得上 `details`，而且 `ver` 和上次不同，就把完整資料補進去
 
 ---

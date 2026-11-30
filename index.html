@@ -407,7 +407,6 @@ const FAM_EDIT = Object.fromEntries(Object.entries(FAM).filter(([k]) => !LEGACY.
 const accName = k => (ACC[k] || [k])[0];
 const accColor = k => (ACC[k] || [0,"#8A8F9C"])[1];
 const OCC = {office:"上班",casual:"休閒",date:"約會",formal:"正式",sport:"運動戶外",night:"夜晚聚會"};
-const REMAIN = {full:"滿",most:"多",half:"半",low:"少"};
 const SEASON = {spring:"春",summer:"夏",fall:"秋",winter:"冬",day:"白天",night:"晚上"};
 function seasonWeights(date, temp){
   const [year, month, day] = date.split("-").map(Number);
@@ -1187,14 +1186,10 @@ function sinceText(date){
   return d === 0 ? "今天" : d === 1 ? "昨天" : `${d} 天前`;
 }
 const byId = id => S.perfumes.find(p => p.id === id);
-function remainingUpdate(p,remaining){
-  const updated = Object.assign({},p,{remaining});
-  if (remaining === "empty") updated.remainingBeforeEmpty = p.remaining ?? null;
-  else delete updated.remainingBeforeEmpty;
+function updateUsedUp(p,usedUp){
+  const updated = {...p,remaining:usedUp ? "empty" : null};
+  delete updated.remainingBeforeEmpty;
   return updated;
-}
-function stockButton(p,origin){
-  return `<button class="btn ghost stock-action" data-act="stock-toggle" data-id="${esc(p.id)}" data-origin="${origin}">${p.remaining === "empty" ? "恢復推薦" : "標記用完"}</button>`;
 }
 
 function render(){
@@ -1278,7 +1273,7 @@ function renderToday(){
   const latest = todayWears[todayWears.length - 1];
   const worn = latest && byId(latest.perfumeId);
   if (!worn && !recs.length) {
-    el.innerHTML = html + '<div class="card empty-state">目前沒有可推薦的香水。到香水櫃更新剩量或新增香水。</div>';
+    el.innerHTML = html + '<div class="card empty-state">目前沒有可推薦的香水。到香水櫃恢復推薦或新增香水。</div>';
     return;
   }
   const ordered = worn ? recs : recommendationOrder(recs);
@@ -1659,6 +1654,7 @@ function detailSheet(id){
   const savedLookup = codexSavedState.get(id);
   const repair = savedLookup?.key === codexVersionKey(p) ? savedLookup : null;
   const ratedPeriods = Object.entries(SEASON).filter(([key]) => Number.isFinite(p.seasons?.[key]));
+  const usedUp = p.remaining === "empty";
   const compare = `<button class="btn ghost" data-act="compare" data-id="${esc(id)}">比較</button>`;
   const stars = `<div><div class="label">${isOwned(p) ? "我的評分" : "我的印象"}</div><div class="stars">${[1,2,3,4,5].map(n => `<button class="${num(p.rating,0)>=n?"on":""}" data-act="rate" data-id="${esc(id)}" data-v="${n}" aria-pressed="${p.rating===n}" aria-label="${n} 星">★</button>`).join("")}</div></div>`;
   const controls = isOwned(p) ? `<div class="actions">
@@ -1668,9 +1664,9 @@ function detailSheet(id){
       </div>
       ${todayCount ? `<div class="done-badge">✓ 今天已噴 ${todayCount} 次</div>` : ""}
       ${stars}
-      <div><div class="label" style="margin-bottom:8px">剩量${p.remaining === "empty" ? " · 已用完" : ""}</div>
-        <div class="stock-row">${Object.entries(REMAIN).map(([k,v]) => `<button class="chip" data-act="remain" data-id="${esc(id)}" data-v="${k}" aria-pressed="${p.remaining===k}">${v}</button>`).join("")}
-          ${stockButton(p,"detail")}</div>
+      <div class="stock-row">
+        ${usedUp ? '<span class="small muted">已用完</span>' : ""}
+        <button class="btn ghost stock-action" data-act="${usedUp ? "restock" : "mark-empty"}" data-id="${esc(id)}">${usedUp ? "恢復推薦" : "標記用完"}</button>
       </div>`
     : `<div class="own-tag">${p.own === "wish" ? "願望清單" : `試香過${p.triedOn ? ` · ${wearDateLabel(p.triedOn)}` : ""}`}</div>
       <div class="actions">
@@ -1865,7 +1861,7 @@ async function lookupPerfumeVersion(requested){
 }
 
 function applyPerfumeVersion(p,version){
-  // 舊版的資料與數值不可沿用；個人評分、剩量、備註、自訂照片、紀錄 ID 由原品項保留。
+  // 舊版的資料與數值不可沿用；個人評分、用完狀態、備註、自訂照片、紀錄 ID 由原品項保留。
   for (const key of ["votes","seasons","tMin","tMax","bottleCutout","codexImage","codexImageSource"]) delete p[key];
   Object.assign(p, {
     name:version.name, conc:version.conc, notes:version.notes || "",
@@ -2092,7 +2088,7 @@ function matchingBottle(p){
 }
 function duplicateNotice(p){
   if (!p) return "";
-  const empty = p.remaining === "empty";
+  const empty = isOwned(p) && p.remaining === "empty";
   const label = p.own === "wish" ? "願望清單裡有這支" : p.own === "tried" ? "試香紀錄裡有這支" : empty ? "同款已用完" : "已收藏同款";
   return `<div>${label} · <b>${esc(p.name)}</b></div>
     <div class="actions">
@@ -2864,7 +2860,7 @@ document.addEventListener("click", async e => {
       break;
     case "own": {
       const p = byId(id); if (!p) break;
-      const q = Object.assign({}, p, {remaining:"full"}); delete q.own;
+      const q = updateUsedUp(p,false); delete q.own;
       await act(() => Store.savePerfume(q), `已加入香水櫃：${p.name}`);
       detailSheet(id);
       break;
@@ -2885,21 +2881,17 @@ document.addEventListener("click", async e => {
     case "new": editSheet(null); break;
     case "restock": {
       const p = byId(id);
-      if (!p) break;
-      if (p.remaining === "empty") await act(() => Store.savePerfume(remainingUpdate(p,"full")), "已補貨並恢復推薦");
+      if (p?.remaining !== "empty" || !isOwned(p)) break;
+      await act(() => Store.savePerfume(updateUsedUp(p,false)), "已恢復推薦");
       detailSheet(id);
       break;
     }
     case "rate": { const p = byId(id); if (p) { await act(() => Store.savePerfume(Object.assign({}, p, {rating:Number(v)}))); detailSheet(id); } break; }
-    case "remain":
-    case "stock-toggle": {
+    case "mark-empty": {
       const p = byId(id);
-      if (!p) break;
-      const toggle = a === "stock-toggle";
-      const remaining = toggle ? (p.remaining === "empty" ? p.remainingBeforeEmpty ?? null : "empty") : (p.remaining === v ? null : v);
-      await act(() => Store.savePerfume(remainingUpdate(p,remaining)),
-        toggle ? (remaining === "empty" ? "已用完，將從推薦排除" : "已恢復推薦") : "");
-      if (!toggle || b.dataset.origin === "detail") detailSheet(id);
+      if (!availableToWear(p)) break;
+      await act(() => Store.savePerfume(updateUsedUp(p,true)), "已用完，將從推薦排除");
+      detailSheet(id);
       break;
     }
     case "ffam": case "focc": case "fsea": b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); break;
