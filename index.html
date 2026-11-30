@@ -145,6 +145,15 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 .alt:active{background:var(--surface-2)}
 
 /* log */
+.log-overview{display:grid;gap:12px}
+.log-overview .cal-head button{width:44px;height:44px}
+.log-mode{grid-template-columns:repeat(2,minmax(0,1fr))}
+.log-mode button{align-content:center}
+.log-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:10px 0;list-style:none;border-radius:12px;background:var(--accent-soft);text-align:center}
+.log-totals li{display:grid;align-content:center;line-height:1.3}
+.log-totals li+li{border-inline-start:1px solid var(--line)}
+.log-totals strong{font-size:23px;color:var(--accent)}
+.log-totals span{font-size:12px;color:var(--muted)}
 .cal-head{display:flex;justify-content:space-between;align-items:center}
 .cal-head button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent}
 .cal-head b{font-weight:500}
@@ -156,6 +165,18 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 .day.is-today .dn{color:var(--accent);font-weight:700}
 .day.blank{visibility:hidden}
 .day.future{opacity:.35}
+.log-calendar .cal{margin-top:0}
+.log-calendar p{margin:10px 0 0}
+.diary-day{padding-block:4px 12px}
+.diary-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;width:100%;min-height:44px;padding:8px 0;border:0;background:none;text-align:start}
+.diary-heading time{font-size:16px;font-weight:700}
+.diary-action{color:var(--accent);font-size:13px}
+.diary-entries{list-style:none;margin:0;padding:0}
+.diary-entries li{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:11px;padding-block:8px;border-top:1px solid var(--line)}
+.diary-entries .ph{width:38px;height:48px;border-radius:8px;background:var(--bg)}
+.diary-entry-name{display:block;overflow-wrap:anywhere}
+.diary-empty{display:grid;justify-items:start;gap:8px}
+.diary-empty p{margin:0}
 .stats{display:grid;gap:10px}
 .month-usage{display:grid;gap:14px}
 .month-usage .rank li span:last-child{white-space:nowrap}
@@ -450,7 +471,7 @@ const S = {
   mode:"loading", perfumes:[], wearList:[],
   view:"today", q:"", fam:null, stock:"active", offset:0,
   recommendationBatch:[], seenRecommendations:new Set(),
-  calMonth: TODAY.slice(0,7), ctx:null
+  calMonth: TODAY.slice(0,7), logMode:"diary", ctx:null
 };
 const RECOMMENDATION_BATCH_SIZE = 4;
 function resetRecommendationChoices(){
@@ -1395,8 +1416,7 @@ window.addEventListener("resize", () => {
   renderShelfResults();
 });
 
-function monthWearStats(month){
-  const entries = S.wearList.filter(entry => typeof entry.date === "string" && entry.date.startsWith(month+"-"));
+function monthWearStats(entries){
   const perfumes = new Map(), families = new Map(), occasions = new Map();
   const profiles = new Map(S.perfumes.map(p => [p.id,p]));
   function count(group,key,label,date){
@@ -1412,44 +1432,83 @@ function monthWearStats(month){
   }
   const ranked = group => [...group.values()].map(({key,label,dates}) => ({key,label,days:dates.size}))
     .sort((a,b) => b.days-a.days || a.label.localeCompare(b.label,"zh-Hant"));
-  return {days:new Set(entries.map(entry => entry.date)).size,
-    perfumes:ranked(perfumes),families:ranked(families),occasions:ranked(occasions)};
+  return {perfumes:ranked(perfumes),families:ranked(families),occasions:ranked(occasions)};
 }
 
-function renderLog(){
-  const el = $("#v-log");
-  const [y, m] = S.calMonth.split("-").map(Number);
+function logCalendar(y,m,days){
   const first = new Date(y, m-1, 1), dim = new Date(y, m, 0).getDate();
   let cal = WEEK.split("").map(d => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < first.getDay(); i++) cal += `<div class="day blank"></div>`;
   for (let d = 1; d <= dim; d++) {
-    const ds = `${y}-${pad(m)}-${pad(d)}`, entries = wearsOn(ds);
+    const ds = `${y}-${pad(m)}-${pad(d)}`, entries = days.get(ds) || [];
     const bottles = [...new Set(entries.map(w => w.perfumeId))].map(byId).filter(Boolean);
     const future = ds > TODAY;
     const extra = bottles.length > 1 ? `+${bottles.length - 1}` : entries.length > 1 ? `×${entries.length}` : "";
     cal += `<button class="day ${ds===TODAY?"is-today":""} ${future?"future":""}" ${future?"disabled":""} data-act="day" data-v="${ds}" aria-label="${m}月${d}日${bottles.length ? "，" + esc(bottles.map(p => p.name).join("、")) : ""}">
       <span class="dn">${d}</span>${bottles.length ? `<span class="cal-bottle">${photo(bottles[0], "ph-cal")}${extra ? `<span class="cal-more">${extra}</span>` : ""}</span>` : ""}</button>`;
   }
-  const usage = monthWearStats(S.calMonth);
+  return `<div class="card log-calendar"><div class="cal">${cal}</div>
+    <p class="small muted">點日期可以補記或修改。</p></div>`;
+}
+
+function wearDiary(days,canBackfill){
+  if (!days.size) return `<div class="card diary-empty">
+    <p class="small muted">這個月還沒有使用紀錄。</p>
+    ${canBackfill ? '<button class="chip" data-act="log-mode" data-v="calendar">到月曆補記</button>' : ""}</div>`;
+  return [...days].reverse().map(([date,entries]) => {
+    const weekday = WEEK[new Date(date+"T12:00:00").getDay()];
+    return `<article class="card diary-day">
+      <button class="diary-heading" data-act="day" data-v="${esc(date)}">
+        <span><time datetime="${esc(date)}">${wearDateLabel(date)}</time> <span class="small muted">${date === TODAY ? "今天" : "週"+weekday}</span></span>
+        <span class="diary-action">查看與編輯 <span aria-hidden="true">›</span></span>
+      </button>
+      <ul class="diary-entries" role="list">${wearDetails(entries).map(({perfume,name,context}) => `<li>
+        ${perfume ? photo(perfume,"") : '<span class="ph" aria-hidden="true"></span>'}
+        <div><b class="diary-entry-name">${esc(name)}</b>
+          ${context ? `<div class="small muted">${esc(context)}</div>` : ""}
+        </div>
+      </li>`).join("")}</ul>
+    </article>`;
+  }).join("");
+}
+
+function renderLog(){
+  const el = $("#v-log");
+  const [y,m] = S.calMonth.split("-").map(Number);
+  const entries = S.wearList.filter(entry => typeof entry.date === "string" && entry.date.startsWith(S.calMonth+"-"));
+  const days = new Map();
+  for (const entry of entries) {
+    if (!days.has(entry.date)) days.set(entry.date,[]);
+    days.get(entry.date).push(entry);
+  }
+  const perfumeCount = new Set(entries.map(entry => entry.perfumeId)).size;
+  const usage = monthWearStats(entries);
   const summary = [["香水",usage.perfumes],["主要香調",usage.families],["場合",usage.occasions]];
   const {last} = lastWorn(null);
   const cold = S.perfumes.filter(p => isOwned(p) && p.remaining !== "empty").map(p => [p, last[p.id]]).sort((a,b) => (a[1]||"0") < (b[1]||"0") ? -1 : 1).slice(0,5);
-  el.innerHTML = `<div class="card">
+  el.innerHTML = `<div class="card log-overview">
       <div class="cal-head"><button data-act="month" data-v="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="month" data-v="1" aria-label="下個月">›</button></div>
-      <div class="cal">${cal}</div>
-      <p class="small muted" style="margin:10px 0 0">這個月噴了 <b class="mono">${usage.days}</b> 天。點日期可以補記或修改。</p>
+      <ul class="log-totals" role="list" aria-label="本月用香摘要">
+        <li><strong>${days.size}</strong><span>使用天數</span></li>
+        <li><strong>${perfumeCount}</strong><span>香水支數</span></li>
+        <li><strong>${entries.length}</strong><span>紀錄筆數</span></li>
+      </ul>
+      <div class="seg log-mode" role="group" aria-label="紀錄檢視">
+        <button data-act="log-mode" data-v="diary" aria-pressed="${S.logMode === "diary"}">用香日記</button>
+        <button data-act="log-mode" data-v="calendar" aria-pressed="${S.logMode === "calendar"}">月曆</button>
+      </div>
     </div>
-    <div class="stats">
-      <div class="card month-usage" aria-label="${m} 月用香統計">
+    ${S.logMode === "diary" ? wearDiary(days,S.calMonth <= TODAY.slice(0,7)) : logCalendar(y,m,days)}
+    ${days.size || cold.length ? `<div class="stats">
+      ${days.size ? `<div class="card month-usage" aria-label="${m} 月用香統計">
         <strong>${m} 月最常用</strong>
-        ${usage.days ? summary.map(([label,items]) => `<section aria-label="${label}"><div class="label">${label}</div>
+        ${summary.map(([label,items]) => `<section aria-label="${label}"><div class="label">${label}</div>
           ${items.length ? `<ol class="rank">${items.slice(0,3).map(item =>
             `<li><span>${esc(item.label)}</span><span class="mono">${item.days} 天</span></li>`).join("")}</ol>` :
-            '<div class="small muted">這個月還沒有這類資料。</div>'}</section>`).join("") :
-          '<div class="small muted">這個月還沒有使用紀錄。</div>'}
-      </div>
-      <div class="card"><div class="label">冷落最久</div><ol class="rank">${cold.map(([p,d]) => `<li><span>${esc(p.name)}</span><span class="mono">${esc(sinceText(d))}</span></li>`).join("")}</ol></div>
-    </div>`;
+            '<div class="small muted">這個月還沒有這類資料。</div>'}</section>`).join("")}
+      </div>` : ""}
+      ${cold.length ? `<div class="card"><div class="label">冷落最久</div><ol class="rank">${cold.map(([p,d]) => `<li><span>${esc(p.name)}</span><span class="mono">${esc(sinceText(d))}</span></li>`).join("")}</ol></div>` : ""}
+    </div>` : ""}`;
 }
 
 function renderPrefs(){
@@ -2632,24 +2691,30 @@ function wearDateLabel(date){
   const [,month,day] = date.split("-").map(Number);
   return `${month} 月 ${day} 日`;
 }
+function wearDetails(entries){
+  const worn = new Set();
+  return entries.map(wear => {
+    const perfume = byId(wear.perfumeId);
+    const context = [wear.time, worn.has(wear.perfumeId) ? "補香" : "", OCC[wear.occ],
+      Number.isFinite(wear.temp) ? wear.temp+"°C" : "", wear.wet ? "雨濕" : ""].filter(Boolean).join(" · ");
+    worn.add(wear.perfumeId);
+    return {wear,perfume,name:perfume?.name || "已從香水櫃移除的香水",context};
+  });
+}
 function daySheet(date){
   const entries = wearsOn(date);
   openSheet(`<h3>${wearDateLabel(date)}使用紀錄</h3>
-    ${entries.length ? `<div class="day-entries">${entries.map((w,i) => {
-      const p = byId(w.perfumeId);
-      const refill = entries.slice(0,i).some(x => x.perfumeId === w.perfumeId);
-      const context = [w.time, refill ? "補香" : "", OCC[w.occ], Number.isFinite(w.temp) ? w.temp+"°C" : "", w.wet ? "雨濕" : ""].filter(Boolean);
-      return `<div class="wear-summary">
-        ${p ? photo(p,"ph-sm") : ""}
-        <div style="flex:1;min-width:0"><b>${esc(p?.name || "已從香水櫃移除的香水")}</b>
-          ${context.length ? `<div class="small muted">${esc(context.join(" · "))}</div>` : ""}
+    ${entries.length ? `<div class="day-entries">${wearDetails(entries).map(({wear,perfume,name,context}) =>
+      `<div class="wear-summary">
+        ${perfume ? photo(perfume,"ph-sm") : ""}
+        <div style="flex:1;min-width:0"><b>${esc(name)}</b>
+          ${context ? `<div class="small muted">${esc(context)}</div>` : ""}
         </div>
         <div class="entry-actions">
-          <button class="chip" data-act="edit-wear" data-id="${esc(w.id)}" data-v="${esc(date)}">更改</button>
-          <button class="chip danger-chip" data-act="del-wear" data-id="${esc(w.id)}" data-v="${esc(date)}">刪除</button>
+          <button class="chip" data-act="edit-wear" data-id="${esc(wear.id)}" data-v="${esc(date)}">更改</button>
+          <button class="chip danger-chip" data-act="del-wear" data-id="${esc(wear.id)}" data-v="${esc(date)}">刪除</button>
         </div>
-      </div>`;
-    }).join("")}</div>` : '<div class="small muted">這天還沒有使用紀錄。</div>'}
+      </div>`).join("")}</div>` : '<div class="small muted">這天還沒有使用紀錄。</div>'}
     <div class="actions">
       ${S.perfumes.some(isOwned) ? `<button class="btn primary" data-act="edit-day" data-v="${esc(date)}">${entries.length ? "再記一筆（補香或換一支）" : "補記香水"}</button>` : ""}
     </div>`);
@@ -2921,7 +2986,19 @@ document.addEventListener("click", async e => {
       $("#v-shelf").querySelectorAll('[data-act="stock-filter"]').forEach(chip => chip.setAttribute("aria-pressed", chip === b));
       renderShelfResults();
       break;
-    case "month": { const [y,m] = S.calMonth.split("-").map(Number); const d = new Date(y, m-1+Number(v), 1); S.calMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; render(); break; }
+    case "log-mode":
+      S.logMode = v === "calendar" ? "calendar" : "diary";
+      renderLog();
+      if (e.detail === 0) $('.log-mode [aria-pressed="true"]').focus({preventScroll:true});
+      break;
+    case "month": {
+      const [y,m] = S.calMonth.split("-").map(Number);
+      const d = new Date(y,m-1+Number(v),1);
+      S.calMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+      renderLog();
+      if (e.detail === 0) $(`.cal-head [data-v="${v}"]`).focus({preventScroll:true});
+      break;
+    }
     case "day": daySheet(v); break;
     case "edit-day": if (S.perfumes.length) editDaySheet(v); break;
     case "export": {
