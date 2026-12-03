@@ -98,7 +98,7 @@ test('hot weather demotes Les Sables Roses relative to Imagination in real catal
 
 test('same heat but newly measured weather resets stale recommendation batches', () => {
   const state = vm.runInNewContext([
-    part('const isNightOcc =','const FRESH ='),
+    part('const OCC =','const AVG_HIGH ='),
     part('const num =','const pad ='),
     part('const todayWeather =','/* ---------- 資料：'),
     'const TODAY = "2026-07-03";',
@@ -112,5 +112,50 @@ test('same heat but newly measured weather resets stale recommendation batches',
   assert.equal(state[0].guessed,false);
   assert.equal(state[1],2);
   assert.equal(state[2],25);
+});
+
+test('period override changes the day/night score without changing occasion', () => {
+  const day = {id:'day', seasons:{day:100,night:40},occ:['office']};
+  const night = {id:'night', seasons:{day:40,night:100},occ:['office']};
+  const lineup = [day,night];
+  assert.equal(at(26,{occ:'office'},lineup)[0].p.id,'day');
+  assert.equal(at(26,{occ:'office',period:'night'},lineup)[0].p.id,'night');
+  assert.equal(at(26,{occ:'office',period:'day',intent:{period:'night'}},lineup)[0].p.id,'night');
+});
+test('a quick choice supersedes the sentence time but preserves its other conditions', () => {
+  const h = vm.runInNewContext([
+    part('const OCC =','const AVG_HIGH ='),
+    '({effectivePeriod,selectTodayPeriod})'
+  ].join('\n'));
+  const ctx = {occ:'office', period:'day', intent:{period:'night',occ:'date',avoid:['sweet']}};
+  assert.equal(h.effectivePeriod(ctx),'night');
+  assert.equal(h.effectivePeriod({...ctx,intent:undefined}),'day');
+  const next = h.selectTodayPeriod(ctx,'day');
+  assert.equal(h.effectivePeriod(next),'day');
+  assert.equal(next.occ,'office');
+  assert.equal(next.intent.occ,'date');
+  assert.equal(next.intent.avoid[0],'sweet');
+  assert.equal(ctx.intent.period,'night');
+  const auto = h.selectTodayPeriod(ctx,'auto');
+  assert.equal(h.effectivePeriod(auto),undefined);
+  assert.equal(auto.intent.occ,'date');
+  assert.equal(h.selectTodayPeriod(ctx,'invalid'),ctx);
+  assert.equal(h.selectTodayPeriod(ctx,'night'),ctx);
+  assert.equal(h.selectTodayPeriod(auto,'auto'),auto);
+});
+test('manual evening uses the evening weather while retaining the office context', () => {
+  const state = vm.runInNewContext([
+    part('const OCC =','const AVG_HIGH ='),
+    part('const num =','const pad ='),
+    part('const todayWeather =','/* ---------- 資料：'),
+    'const TODAY = "2026-07-03";',
+    'const S = {ctx:{temp:34,wet:false,guessed:false,occ:"office",period:"night"},weather:{date:TODAY,currentFeels:30,dayFeels:34,dayRainProb:0,dayHumidity:50,nightFeels:25,nightRainProb:80,nightHumidity:96}};',
+    'function resetRecommendationChoices() { }',
+    'applyWeather(); const night = {...S.ctx}; S.weather = null; applyWeather(); [night,S.ctx];'
+  ].join('\n'));
+  assert.equal(state[0].occ,'office');
+  assert.equal(state[0].temp,25);
+  assert.equal(state[0].wet,true);
+  assert.equal(state[1].temp,25);
 });
 

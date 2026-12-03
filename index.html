@@ -77,6 +77,9 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 .occasions{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px;scroll-padding-inline:16px}
 .occasions::-webkit-scrollbar{display:none}
 .occasions .chip{flex:none;min-height:38px;padding:6px 14px;font-size:14px;white-space:nowrap}
+.period-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.period-picker .chip{min-height:44px;white-space:nowrap}
+.period-picker p{flex-basis:100%;margin:0}
 .wx-brief{font-size:13px;color:var(--ink);white-space:nowrap}
 .weather-summary .location{color:var(--muted)}
 .wx-foot{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
@@ -441,6 +444,24 @@ function seasonWeights(date, temp){
 }
 const NEUTRAL_SUITABILITY = 70;
 const isNightOcc = occ => occ === "date" || occ === "night";
+const PERIOD_CHOICES = {auto:"自動",day:"白天",night:"晚上"};
+const isWearPeriod = value => value === "day" || value === "night";
+function effectivePeriod(ctx){
+  return isWearPeriod(ctx.intent?.period) ? ctx.intent.period : isWearPeriod(ctx.period) ? ctx.period : undefined;
+}
+// 快選取代句子中的時段，不動句子裡的場合、擴散和香調。
+function selectTodayPeriod(ctx, choice){
+  if (!Object.hasOwn(PERIOD_CHOICES,choice) || (effectivePeriod(ctx) || "auto") === choice) return ctx;
+  const next = {...ctx};
+  if (choice === "auto") delete next.period;
+  else next.period = choice;
+  if (next.intent && Object.hasOwn(next.intent,"period")) {
+    const {period, ...other} = next.intent;
+    if (Object.keys(other).length) next.intent = other;
+    else delete next.intent;
+  }
+  return next;
+}
 const FRESH = ["citrus","aquatic","green","fresh","freshspicy","aromatic","herbal","tea","mineral"];
 const HEAVY = ["amber","oud","leather","smoky","sweet","vanilla","balsamic","animalic","warmspicy"];
 const AVG_HIGH = [19,20,22,26,29,32,34,33,31,28,25,21]; // 台北各月平均高溫
@@ -516,7 +537,7 @@ function weatherForOcc(w,occ,period){
 function applyWeather(){
   const w = todayWeather();
   if (!w) return;
-  const {temp,rain,humidity} = weatherForOcc(w,S.ctx.intent?.occ || S.ctx.occ,S.ctx.intent?.period);
+  const {temp,rain,humidity} = weatherForOcc(w,S.ctx.intent?.occ || S.ctx.occ,effectivePeriod(S.ctx));
   const next = {temp:Math.round(num(temp,S.ctx.temp)),wet:num(rain,0) >= 50 || num(humidity,0) >= 90,
     guessed:!Number.isFinite(temp),src:"auto"};
   if (next.temp !== S.ctx.temp || next.wet !== S.ctx.wet || next.guessed !== S.ctx.guessed) resetRecommendationChoices();
@@ -952,7 +973,8 @@ function heatPenalty(ctx, scent, strength){
 function recommend(today, ctx){
   const intent = ctx.intent;
   if (intent?.occ) ctx = {...ctx,occ:intent.occ};
-  const t = ctx.temp, night = intent?.period ? intent.period === "night" : isNightOcc(ctx.occ);
+  const t = ctx.temp, period = effectivePeriod(ctx);
+  const night = period ? period === "night" : isNightOcc(ctx.occ);
   const weights = Object.entries(seasonWeights(today, t));
   const totalWeight = weights.reduce((sum,[,weight]) => sum + weight,0);
   const suitability = value => Math.max(0,Math.min(100,num(value,NEUTRAL_SUITABILITY)));
@@ -1246,7 +1268,7 @@ function emptyState(){
 function renderWeather(){
   const w = todayWeather(), c = S.ctx;
   const open = $("#weather-details")?.open ? " open" : "";
-  const reading = w ? weatherForOcc(w,c.intent?.occ || c.occ,c.intent?.period) : null;
+  const reading = w ? weatherForOcc(w,c.intent?.occ || c.occ,effectivePeriod(c)) : null;
   const tempLabel = c.guessed ? "估算氣溫" : reading?.label || "氣溫";
   const percent = value => Number.isFinite(value) ? value+"%" : "—";
   // 收起時就看得到：溫度 · 天氣 · 降雨機率 · 鄉鎮
@@ -1300,12 +1322,26 @@ function renderIntent(){
     </form>
   </details>`;
 }
+function renderPeriodPicker(ctx){
+  const period = effectivePeriod(ctx), w = todayWeather();
+  const chips = Object.entries(PERIOD_CHOICES).map(([key,label]) =>
+    `<button type="button" class="chip" data-act="period" data-v="${key}" aria-pressed="${(period || "auto") === key}">${label}</button>`).join("");
+  const forecastPeriod = period || (isNightOcc(ctx.occ) ? "night" : "day");
+  const missing = !Number.isFinite(w?.[forecastPeriod+"Feels"]);
+  let notice = "";
+  if (missing) notice = Number.isFinite(w?.currentFeels) ? "沒有這個時段的預報，暫用目前體感。" :
+    "尚未取得時段預報，暫沿用上方氣溫。";
+  return `<div class="period-picker" role="group" aria-label="選香時段">
+    <span class="small muted" aria-hidden="true">選香時段</span>${chips}
+    <p class="small muted" ${notice ? '' : 'hidden'}>${notice}</p>
+  </div>`;
+}
 function renderToday(){
   const el = $("#v-today"), c = {...S.ctx,occ:S.ctx.intent?.occ || S.ctx.occ};
   const occChips = Object.entries(OCC).map(([k,v]) => `<button class="chip" data-act="occ" data-v="${k}" aria-pressed="${c.occ===k}">${v}</button>`).join("");
   let html = renderWeather() + `<div class="occasions" role="group" aria-label="今天的場合">${occChips}</div>`;
   if (!S.perfumes.length) { el.innerHTML = html + emptyState(); return; }
-  html += renderIntent();
+  html += renderPeriodPicker(c) + renderIntent();
 
   const recs = recommend(TODAY, c);
   const todayWears = wearsOn(TODAY);
@@ -1564,7 +1600,7 @@ function renderPrefs(){
         <div>・依體感溫度參考季節適用度，春秋比重隨日期逐步調整，缺少資料維持中性</div>
         <div>・體感超過 28°C，厚重香調會逐步扣分，擴散越強扣越多；用月均溫估算時不扣這項</div>
         <div>・依選香時段判斷雨濕，清爽香調加分、厚重香調扣分</div>
-        <div>・約會、夜晚聚會採用晚上預報，其餘場合採用白天預報</div>
+        <div>・時段選「自動」時，約會、夜晚聚會用晚上預報，其餘場合用白天預報；也可直接在今日頁切換</div>
         <div>・符合今天的場合加分、不符合扣分，沒設定場合的算中性；上班時太濃的扣分</div>
         <div>・你的評分也會影響推薦，分數每天會有小幅變化</div>
         <div>・已用完、願望清單、試香紀錄的香水不會推薦</div>
@@ -2866,6 +2902,14 @@ document.addEventListener("click", async e => {
       }
       S.ctx.occ = v; applyWeather(); saveCtx(); render();
       break;
+    case "period": {
+      const next = selectTodayPeriod(S.ctx,v);
+      if (next === S.ctx) break;
+      S.ctx = next;
+      applyWeather(); saveCtx(); resetRecommendationChoices(); renderToday();
+      if (e.detail === 0) $(`[data-act="period"][data-v="${v}"]`)?.focus({preventScroll:true});
+      break;
+    }
     case "intent-apply": {
       const choices = new FormData(b.form);
       const selected = {};
