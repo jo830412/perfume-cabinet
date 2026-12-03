@@ -98,12 +98,14 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 .pick .brand{font-size:13px;color:var(--muted);margin-top:10px}
 .pick .pname{font-size:30px;font-weight:650;line-height:1.15;margin:2px 0 10px;text-wrap:balance;overflow-wrap:anywhere}
 .why{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.why.why-lead{font-size:14px;margin-top:8px}
 .why li{padding-left:18px;position:relative}
 .why li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:2px;background:var(--c,var(--accent));transform:rotate(45deg)}
 .spray-advice{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:12px;padding:9px 12px;
   border-radius:10px;background:var(--accent-soft);font-size:13px;color:var(--ink)}
 .spray-advice b{font-size:14px;color:var(--accent);white-space:nowrap}
-.spray-advice + .today-actions{margin-top:10px}
+.spray-advice + .today-actions,.why-lead + .today-actions{margin-top:10px}
+#v-today{gap:10px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .facts div{min-width:0}
 .facts b{display:block;font-weight:500;font-size:15px}
@@ -138,7 +140,14 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 .search{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;min-height:44px}
 .famscroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .famscroll .chip{white-space:nowrap;flex:none;min-height:44px}
+.shelf-tools{display:grid;gap:8px;min-width:0}
+.shelf-tools .search{width:100%;font-size:16px}
+.shelf-toolbar{flex-wrap:wrap}
 .shelf-toolbar .btn{flex:none;padding-inline:12px;min-height:44px}
+.shelf-actions{display:flex;gap:8px;margin-inline-start:auto}
+.shelf-filter-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
+.shelf-filter-status .chip{min-height:44px}
+.fam-toggle.is-active{border-color:var(--accent);color:var(--accent)}
 .fam-toggle[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
 /* 分段按鈕：一排放得下，每段下面是數量 */
 .seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2)}
@@ -1341,14 +1350,14 @@ function renderToday(){
   const occChips = Object.entries(OCC).map(([k,v]) => `<button class="chip" data-act="occ" data-v="${k}" aria-pressed="${c.occ===k}">${v}</button>`).join("");
   let html = renderWeather() + `<div class="occasions" role="group" aria-label="今天的場合">${occChips}</div>`;
   if (!S.perfumes.length) { el.innerHTML = html + emptyState(); return; }
-  html += renderPeriodPicker(c) + renderIntent();
+  html += renderPeriodPicker(c);
 
   const recs = recommend(TODAY, c);
   const todayWears = wearsOn(TODAY);
   const latest = todayWears[todayWears.length - 1];
   const worn = latest && byId(latest.perfumeId);
   if (!worn && !recs.length) {
-    el.innerHTML = html + '<div class="card empty-state">目前沒有可推薦的香水。到香水櫃恢復推薦或新增香水。</div>';
+    el.innerHTML = html + '<div class="card empty-state">目前沒有可推薦的香水。到香水櫃恢復推薦或新增香水。</div>' + renderIntent();
     return;
   }
   const ordered = worn ? recs : recommendationOrder(recs);
@@ -1357,6 +1366,7 @@ function renderToday(){
   const p = main.p, alts = ordered.filter(r => r.p.id !== p.id).slice(0,RECOMMENDATION_BATCH_SIZE-1);
   const showBatch = !worn && recs.length > RECOMMENDATION_BATCH_SIZE;
   const spray = worn ? null : sprayAdvice(p, c);
+  const [leadReason, ...otherReasons] = main.why;
   const altWhy = altReasons(main, alts);
   // 已記錄時顯示「今天以前」最後一次噴的時間，才不會和「已記錄」互相矛盾
   const prev = lastWorn(worn ? TODAY : null).last[p.id];
@@ -1376,6 +1386,7 @@ function renderToday(){
       ${photo(p, "ph-lg", "eager")}
     </div>
     ${spray ? `<div class="spray-advice"><b>建議噴 ${spray.range} 下</b><span>${esc(spray.reason)}</span></div>` : ""}
+    ${leadReason ? `<ul class="why why-lead"><li>${esc(leadReason)}</li></ul>` : ""}
     <div class="actions today-actions">
       ${worn ? `<span class="done-badge">✓ 已記錄${p.remaining === "empty" ? " · 已用完" : ""}</span>
                ${availableToWear(p) ? `<button class="btn primary" data-act="wear" data-id="${esc(p.id)}">補香</button>` : ""}
@@ -1383,13 +1394,13 @@ function renderToday(){
              : `<button class="btn primary" data-act="wear" data-id="${esc(p.id)}">今天噴這支</button>${alts.length ? '<button class="btn ghost" data-act="shuffle">換一支</button>' : ""}<button class="btn ghost" data-act="open" data-id="${esc(p.id)}">詳情</button>`}
     </div>
     ${timeline}
-    ${main.why.length ? `<ul class="why">${main.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+    ${otherReasons.length ? `<ul class="why">${otherReasons.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
     <div class="facts">
       <div>${metric("擴散度", p.strength)}</div>
       <div>${metric("持久度", p.longevity)}</div>
       <div><span class="label">${worn ? "前一次噴" : "上次噴"}</span><b>${esc(prevText)}</b></div>
     </div>
-  </article>`;
+  </article>` + renderIntent();
   if (showBatch || alts.length) html += `<div class="alt-heading">
     ${alts.length ? `<h2>${worn ? "想換一支的話" : "其他選擇"}</h2>` : ""}
     ${showBatch ? '<button class="btn ghost batch-action" data-act="batch-shuffle">換一批</button>' : ""}
@@ -1404,6 +1415,16 @@ function renderToday(){
 const comparePerfumes = (a,b) => (a.brand || "").localeCompare(b.brand || "", "zh-Hant") ||
   a.name.localeCompare(b.name, "zh-Hant");
 
+function shelfFilterState(state){
+  const scope = state.stock === "all" ? "全部持有" : (STOCK_SEG[state.stock] || STOCK_SEG.active);
+  const family = state.fam ? (FAM[state.fam] || state.fam) : "";
+  return {scope, family, active:Boolean(state.q.trim() || family)};
+}
+function clearShelfFilters(state){
+  state.q = "";
+  state.fam = null;
+  state.famOpen = false;
+}
 function renderShelf(){
   const famUsed = [...new Set(S.perfumes.flatMap(p => p.families || []))];
   if (!famUsed.includes(S.fam)) S.fam = null;
@@ -1411,21 +1432,34 @@ function renderShelf(){
   const owned = S.perfumes.filter(isOwned);
   const counts = {active:owned.filter(p => p.remaining !== "empty").length, empty:owned.filter(p => p.remaining === "empty").length,
     all:owned.length, wish:S.perfumes.filter(p => p.own === "wish").length, tried:S.perfumes.filter(p => p.own === "tried").length};
-  $("#v-shelf").innerHTML = `<div class="toolbar shelf-toolbar">
-      <input class="search" id="shelf-q" type="search" placeholder="搜尋品牌、名稱、香調" value="${esc(S.q)}" aria-label="搜尋香水">
-      ${famUsed.length ? `<button class="btn ghost fam-toggle" data-act="fam-toggle" aria-expanded="${!!(S.famOpen || S.fam)}">${S.fam ? esc(FAM[S.fam] || S.fam) : "香調"}</button>` : ""}
-      <button class="btn ghost" data-act="compare">比較</button>
-      <button class="btn primary" data-act="new">新增</button>
+  $("#v-shelf").innerHTML = `<div class="shelf-tools">
+    <input class="search" id="shelf-q" type="search" value="${esc(S.q)}" aria-label="搜尋香水">
+    <div class="toolbar shelf-toolbar">
+      ${famUsed.length ? `<button type="button" class="btn ghost fam-toggle${S.fam ? " is-active" : ""}" data-act="fam-toggle" aria-expanded="${!!S.famOpen}">${S.fam ? "香調：" + esc(FAM[S.fam] || S.fam) : "香調"}</button>` : ""}
+      <div class="shelf-actions">
+        <button type="button" class="btn ghost" data-act="compare">比較</button>
+        <button type="button" class="btn primary" data-act="new">新增</button>
+      </div>
     </div>
+  </div>
     <div class="seg" role="group" aria-label="依類型篩選">${Object.entries(STOCK_SEG).map(([value,label]) =>
       `<button data-act="stock-filter" data-v="${value}" aria-pressed="${S.stock===value}"><span>${label}</span><b>${counts[value]}</b></button>`).join("")}</div>
-    ${famUsed.length && (S.famOpen || S.fam) ? `<div class="famscroll" role="group" aria-label="依香調篩選"><button class="chip" data-act="fam" data-v="" aria-pressed="${!S.fam}">所有香調</button>${famUsed.map(f => `<button class="chip" data-act="fam" data-v="${esc(f)}" aria-pressed="${S.fam===f}">${esc(FAM[f]||f)}</button>`).join("")}</div>` : ""}
+    ${famUsed.length && S.famOpen ? `<div class="famscroll" role="group" aria-label="依香調篩選"><button class="chip" data-act="fam" data-v="" aria-pressed="${!S.fam}">所有香調</button>${famUsed.map(f => `<button class="chip" data-act="fam" data-v="${esc(f)}" aria-pressed="${S.fam===f}">${esc(FAM[f]||f)}</button>`).join("")}</div>` : ""}
+    <div id="shelf-filter-status" class="shelf-filter-status" hidden>
+      <span class="small muted" id="shelf-filter-label"></span>
+      <button type="button" class="chip" data-act="shelf-clear-filters">清除搜尋與香調</button>
+    </div>
     <div id="shelf-results"></div>`;
   renderShelfResults();
 }
 
 function renderShelfResults(){
-  const results = $("#shelf-results");
+  const results = $("#shelf-results"), filter = shelfFilterState(S);
+  const search = $("#shelf-q");
+  search.placeholder = `在「${filter.scope}」中搜尋`;
+  search.setAttribute("aria-label",`在「${filter.scope}」中搜尋品牌、名稱、香調或備註`);
+  $("#shelf-filter-status").hidden = !filter.active;
+  $("#shelf-filter-label").textContent = `搜尋範圍：${filter.scope}${filter.family ? " · " + filter.family : ""}`;
   if (!S.perfumes.length) { results.innerHTML = emptyState(); return; }
   const q = S.q.trim();
   const list = S.perfumes.filter(p => {
@@ -1436,7 +1470,7 @@ function renderShelfResults(){
       matchesCatalog(q,...catalogSearchFields(p),p.notes,p.memo,...families.map(accName));
   }).sort(comparePerfumes);
   if (!list.length) {
-    const message = q || S.fam ? "沒有符合的香水" : {
+    const message = filter.active ? `「${esc(filter.scope)}」沒有符合的香水，可清除搜尋與香調再試。` : {
       empty:"目前沒有已用完的香水", wish:"願望清單是空的。按「新增香水」，類型選「想買」。",
       tried:"還沒有試香紀錄。按「新增香水」，類型選「試香過」。"}[S.stock] || "目前沒有現有香水";
     results.innerHTML = `<div class="card muted empty-state" role="status">${message}</div>`;
@@ -3042,9 +3076,14 @@ document.addEventListener("click", async e => {
       renderShelf();
       break;
     case "fam-toggle":
-      S.famOpen = !(S.famOpen || S.fam);
-      if (!S.famOpen) S.fam = null;
+      S.famOpen = !S.famOpen;
       renderShelf();
+      if (e.detail === 0) $('[data-act="fam-toggle"]')?.focus({preventScroll:true});
+      break;
+    case "shelf-clear-filters":
+      clearShelfFilters(S);
+      renderShelf();
+      if (e.detail === 0) $("#shelf-q")?.focus({preventScroll:true});
       break;
     case "stock-filter":
       S.stock = v;
