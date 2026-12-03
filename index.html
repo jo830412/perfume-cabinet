@@ -519,7 +519,7 @@ function applyWeather(){
   const {temp,rain,humidity} = weatherForOcc(w,S.ctx.intent?.occ || S.ctx.occ,S.ctx.intent?.period);
   const next = {temp:Math.round(num(temp,S.ctx.temp)),wet:num(rain,0) >= 50 || num(humidity,0) >= 90,
     guessed:!Number.isFinite(temp),src:"auto"};
-  if (next.temp !== S.ctx.temp || next.wet !== S.ctx.wet) resetRecommendationChoices();
+  if (next.temp !== S.ctx.temp || next.wet !== S.ctx.wet || next.guessed !== S.ctx.guessed) resetRecommendationChoices();
   S.ctx = {...S.ctx,...next};
 }
 
@@ -576,8 +576,16 @@ const Store = {
     const details = b?.details || {};
     for (const p of Object.values(this.data.perfumes)) {
       const fid = !p.del && fragranticaId(p.source), det = fid && details[fid];
+      const correction = fid && b?.officialNotes?.[fid];
+      // 只替換舊的內建香調文字；保留自訂筆記、評分和紀錄。
+      const hasCorrection = typeof correction?.text === "string" && Array.isArray(correction.previous);
+      if (hasCorrection && correction.previous.includes(p.notes)) {
+        p.notes = correction.text; // 不更動個人資料的同步版本。
+      }
       if (!det || p.detailsVer === det.ver) continue;
-      for (const key of DETAIL_FIELDS) if (det[key] != null) p[key] = det[key];
+      for (const key of DETAIL_FIELDS) {
+        if (det[key] != null && !(hasCorrection && key === "notes")) p[key] = det[key];
+      }
       if (Number.isFinite(det.rating)) p.fragranticaRating = det.rating;
       p.detailsVer = det.ver;
       p.t = Date.now();
@@ -932,6 +940,15 @@ function sprayAdvice(p, ctx){
   const diffusion = strength >= 4 ? "較強" : light ? "較柔和" : "適中";
   return {range:"2–3", reason:`擴散${diffusion}，先從 2 下開始`};
 }
+// 高溫扣分獨立於季節票選。月平均氣溫不套用這一項。
+function heatPenalty(ctx, scent, strength){
+  if (ctx.guessed !== false || !Number.isFinite(ctx.temp) || !scent?.heavy) return 0;
+  const heat = Math.max(0, Math.min(1, (ctx.temp - 28) / 8));
+  // 缺少擴散資料時，仍依已知的厚重程度扣分，但不額外加重。
+  const projection = Number.isFinite(strength) && strength >= 1 && strength <= 5
+    ? Math.max(0, (strength - 3) / 2) : 0;
+  return 5 * heat * scent.heavy * (.5 + .5 * projection);
+}
 function recommend(today, ctx){
   const intent = ctx.intent;
   if (intent?.occ) ctx = {...ctx,occ:intent.occ};
@@ -968,8 +985,9 @@ function recommend(today, ctx){
       if (t >= lo && t <= hi) { s += 2.5; why.push([2.5, `${t}°C 在它的舒適溫度 ${lo}–${hi}°C 之間`]); }
       else s -= (t < lo ? lo - t : t - hi) * 0.45;
     }
+    const scent = ctx.wet || (ctx.guessed === false && t > 28) ? profile(p) : null;
+    s -= heatPenalty(ctx, scent, p.strength);
     if (ctx.wet) {
-      const scent = profile(p);
       if (scent) {
         const wetScore = (scent.fresh - .4) * 2.5 - scent.heavy * 1.5;
         s += wetScore;
@@ -1544,6 +1562,7 @@ function renderPrefs(){
       <div class="small" style="display:grid;gap:6px;padding:0 12px 14px">
         <div>每支香水依下列項目加減分，取最高分當今日推薦：</div>
         <div>・依體感溫度參考季節適用度，春秋比重隨日期逐步調整，缺少資料維持中性</div>
+        <div>・體感超過 28°C，厚重香調會逐步扣分，擴散越強扣越多；用月均溫估算時不扣這項</div>
         <div>・依選香時段判斷雨濕，清爽香調加分、厚重香調扣分</div>
         <div>・約會、夜晚聚會採用晚上預報，其餘場合採用白天預報</div>
         <div>・符合今天的場合加分、不符合扣分，沒設定場合的算中性；上班時太濃的扣分</div>
@@ -1713,6 +1732,7 @@ function detailSheet(id){
   const savedLookup = codexSavedState.get(id);
   const repair = savedLookup?.key === codexVersionKey(p) ? savedLookup : null;
   const ratedPeriods = Object.entries(SEASON).filter(([key]) => Number.isFinite(p.seasons?.[key]));
+  const officialNotes = Store.bundle?.officialNotes?.[fragranticaId(p.source)];
   const usedUp = p.remaining === "empty";
   const compare = `<button class="btn ghost" data-act="compare" data-id="${esc(id)}">比較</button>`;
   const stars = `<div><div class="label">${isOwned(p) ? "我的評分" : "我的印象"}</div><div class="stars">${[1,2,3,4,5].map(n => `<button class="${num(p.rating,0)>=n?"on":""}" data-act="rate" data-id="${esc(id)}" data-v="${n}" aria-pressed="${p.rating===n}" aria-label="${n} 星">★</button>`).join("")}</div></div>`;
@@ -1772,6 +1792,7 @@ function detailSheet(id){
           ${p.votes ? `<dt>分數來源</dt><dd class="small">擴散、持久度依 Fragrantica 網友投票換算，滿分 5</dd>` : ""}
           ${isOwned(p) ? `<dt>使用</dt><dd>噴過 ${count[id]||0} 天 · 上次 ${esc(sinceText(last[id]))}</dd>` : ""}
           ${p.memo ? `<dt>備註</dt><dd>${esc(p.memo)}</dd>` : ""}
+          ${officialNotes && officialNotes.text === p.notes && /^https:\/\/[^\s]+$/i.test(officialNotes.source) ? `<dt>香調文字</dt><dd><a href="${esc(officialNotes.source)}" target="_blank" rel="noopener">品牌官網</a></dd>` : ""}
           ${fragranticaId(p.source) ? `<dt>資料來源</dt><dd><a href="${esc(p.source)}" target="_blank" rel="noopener">Fragrantica 頁面</a></dd>` : ""}
           ${/^https:\/\/[^\s]+$/i.test(p.catalogSource || "") ? `<dt>版本資料</dt><dd><a href="${esc(p.catalogSource)}" target="_blank" rel="noopener">${p.catalogSource.startsWith("https://www.scento.com/") ? "Scento" : "香水資料來源"}</a></dd>` : ""}
           ${globalThis.PerfumeCodex?.secureUrl(p.codexImageSource) ? `<dt>瓶照來源</dt><dd><a href="${esc(p.codexImageSource)}" target="_blank" rel="noopener">產品頁面</a></dd>` : ""}
