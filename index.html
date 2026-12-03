@@ -158,6 +158,14 @@ h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;margin
 
 /* log */
 .log-overview{display:grid;gap:12px}
+.log-actions{display:flex;flex-wrap:wrap;gap:8px}
+.log-actions:empty{display:none}
+.log-actions .chip{min-height:44px}
+.cal-head button:disabled{opacity:.4;cursor:default}
+.prefs-card{display:grid;gap:10px}
+.backup-restore .backup-body{display:grid;gap:10px;padding:0 12px 12px}
+.backup-restore textarea,.prefs-card textarea{font-size:16px}
+.backup-preview{display:grid;gap:8px;padding:10px;background:var(--surface-2);border-radius:10px}
 .log-overview .cal-head button{width:44px;height:44px}
 .log-mode{grid-template-columns:repeat(2,minmax(0,1fr))}
 .log-mode button{align-content:center}
@@ -816,9 +824,18 @@ const Weather = {
 };
 
 /* ---------- Google 雲端硬碟同步（只會看到這個 App 自己建立的檔案） ---------- */
+function driveSyncState(sync){
+  if (!sync.on) return {key:"off",label:"未連結 Google"};
+  if (sync.busy) return {key:"busy",label:"同步中…"};
+  if (sync.error === "auth" || !sync.valid()) return {key:"auth",label:"需要重新登入"};
+  if (sync.error === "failed") return {key:"failed",label:"同步失敗"};
+  if (sync.dirty) return {key:"waiting",label:"有變更尚未同步"};
+  if (!sync.last) return {key:"waiting",label:"尚未成功備份"};
+  return {key:"synced",label:"已同步"};
+}
 const Sync = {
   FILE: "香水櫃備份.json",
-  token: null, exp: 0, client: null, timer: null, busy: false, dirty: !!lsGet("gd-dirty"),
+  token: null, exp: 0, client: null, timer: null, busy: false, dirty: !!lsGet("gd-dirty"), error:null, revision:0,
   get on(){ return !!lsGet("gd-on"); },
   get last(){ return lsGet("gd-last"); },
   init(){
@@ -845,8 +862,9 @@ const Sync = {
     if (!this.client) { toast(GOOGLE_CLIENT_ID ? "Google 登入元件還在載入，請稍後再試" : "Google 同步還沒設定好"); return; }
     this.client.requestAccessToken({prompt: this.on ? "" : "consent"});
   },
-  stop(){ lsSet("gd-on", false); lsSet("gd-file", null); this.token = null; this.chip(); render(); toast("已停止同步，雲端上的備份檔還在"); },
+  stop(){ if (this.busy) return; this.error = null; lsSet("gd-on", false); lsSet("gd-file", null); this.token = null; this.chip(); render(); toast("已停止同步，雲端上的備份檔還在"); },
   schedule(){
+    this.revision++;
     this.dirty = true; lsSet("gd-dirty", true); clearTimeout(this.timer);
     if (this.on && this.valid()) this.timer = setTimeout(() => this.run(), 1500);
     this.chip();
@@ -868,7 +886,7 @@ const Sync = {
   },
   async run(){
     if (this.busy || !this.valid()) { this.chip(); return; }
-    this.busy = true; this.chip();
+    this.busy = true; this.error = null; this.chip();
     try {
       let id = await this.findFile(), remote = null;
       if (id) {
@@ -876,6 +894,7 @@ const Sync = {
         catch (e) { if (e.message !== "http 404") throw e; lsSet("gd-file", null); id = await this.findFile(); }
       }
       if (remote && Store.merge(remote)) Store.save(false);
+      const sentRevision = this.revision;
       const body = JSON.stringify(Object.assign({app:"perfume-cabinet", savedAt:new Date().toISOString()}, Store.data));
       if (id) {
         await this.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, {method:"PATCH", headers:{"Content-Type":"application/json"}, body});
@@ -887,18 +906,34 @@ const Sync = {
           {method:"POST", headers:{"Content-Type":"multipart/related; boundary=" + bd}, body:multi}).then(r => r.json());
         lsSet("gd-file", res.id);
       }
-      this.dirty = false; lsSet("gd-dirty", false); lsSet("gd-last", Date.now());
-    } catch (e) { if (e.message !== "auth") toast("同步到 Google 雲端硬碟失敗，下次會再試"); }
+      this.dirty = sentRevision !== this.revision;
+      lsSet("gd-dirty", this.dirty); lsSet("gd-last", Date.now());
+      if (this.dirty && this.on && this.valid()) {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.run(),1500);
+      }
+    } catch (e) {
+      this.error = e.message === "auth" ? "auth" : "failed";
+      toast(this.error === "auth" ? "請重新登入 Google 再同步" : "同步到 Google 雲端硬碟失敗，請重試");
+    }
     this.busy = false; this.chip();
     if (S.view === "prefs") render();
   },
   chip(){
-    const c = $("#sync-chip"); if (!c) return;
-    if (!GOOGLE_CLIENT_ID || !this.on) { c.hidden = true; return; }
-    c.hidden = false;
-    const ok = this.valid();
-    c.textContent = this.busy ? "同步中…" : ok ? (this.dirty ? "等待同步" : "☁ 已同步") : (this.dirty ? "☁ 點一下同步" : "☁ 已備份");
-    c.dataset.state = !ok && this.dirty ? "need" : "ok";
+    const state = driveSyncState(this);
+    const status = $("#prefs-sync-state"), action = $("#prefs-sync-action"), stop = $("#prefs-sync-stop");
+    if (status) status.textContent = state.label;
+    if (action && this.on) {
+      action.disabled = this.busy;
+      action.textContent = state.key === "auth" ? "重新登入" : state.key === "failed" ? "重試同步" : "立即同步";
+    }
+    if (stop) stop.disabled = this.busy;
+    const c = $("#sync-chip");
+    if (!c) return;
+    c.hidden = !GOOGLE_CLIENT_ID || !this.on;
+    if (c.hidden) return;
+    c.textContent = "☁ " + state.label;
+    c.dataset.state = ["auth","failed","waiting"].includes(state.key) ? "need" : "ok";
   }
 };
 const fmtTime = ms => { const d = new Date(ms); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -1539,10 +1574,8 @@ function logCalendar(y,m,days){
     <p class="small muted">點日期可以補記或修改。</p></div>`;
 }
 
-function wearDiary(days,canBackfill){
-  if (!days.size) return `<div class="card diary-empty">
-    <p class="small muted">這個月還沒有使用紀錄。</p>
-    ${canBackfill ? '<button class="chip" data-act="log-mode" data-v="calendar">到月曆補記</button>' : ""}</div>`;
+function wearDiary(days){
+  if (!days.size) return `<div class="card diary-empty"><p class="small muted">這個月還沒有使用紀錄。</p></div>`;
   return [...days].reverse().map(([date,entries]) => {
     const weekday = WEEK[new Date(date+"T12:00:00").getDay()];
     return `<article class="card diary-day">
@@ -1560,9 +1593,18 @@ function wearDiary(days,canBackfill){
   }).join("");
 }
 
+function logMonthFor(month, step, current){
+  if (step === "current") return current;
+  const [y,m] = month.split("-").map(Number);
+  const d = new Date(y,m-1+step,1);
+  const next = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+  return next > current ? current : next;
+}
 function renderLog(){
   const el = $("#v-log");
   const [y,m] = S.calMonth.split("-").map(Number);
+  const current = TODAY.slice(0,7);
+  const canBackfill = S.perfumes.some(isOwned);
   const entries = S.wearList.filter(entry => typeof entry.date === "string" && entry.date.startsWith(S.calMonth+"-"));
   const days = new Map();
   for (const entry of entries) {
@@ -1575,18 +1617,22 @@ function renderLog(){
   const {last} = lastWorn(null);
   const cold = S.perfumes.filter(p => isOwned(p) && p.remaining !== "empty").map(p => [p, last[p.id]]).sort((a,b) => (a[1]||"0") < (b[1]||"0") ? -1 : 1).slice(0,5);
   el.innerHTML = `<div class="card log-overview">
-      <div class="cal-head"><button data-act="month" data-v="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="month" data-v="1" aria-label="下個月">›</button></div>
-      <ul class="log-totals" role="list" aria-label="本月用香摘要">
-        <li><strong>${days.size}</strong><span>使用天數</span></li>
-        <li><strong>${perfumeCount}</strong><span>香水支數</span></li>
-        <li><strong>${entries.length}</strong><span>紀錄筆數</span></li>
-      </ul>
+      <div class="cal-head"><button data-act="month" data-v="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="month" data-v="1" aria-label="下個月" ${S.calMonth >= current ? "disabled" : ""}>›</button></div>
+      <div class="log-actions">
+        ${S.calMonth !== current ? '<button type="button" class="chip" data-act="month" data-v="current">回本月</button>' : ""}
+        ${canBackfill ? '<button type="button" class="chip" data-act="log-backfill">補記香水</button>' : ""}
+      </div>
       <div class="seg log-mode" role="group" aria-label="紀錄檢視">
         <button data-act="log-mode" data-v="diary" aria-pressed="${S.logMode === "diary"}">用香日記</button>
         <button data-act="log-mode" data-v="calendar" aria-pressed="${S.logMode === "calendar"}">月曆</button>
       </div>
     </div>
-    ${S.logMode === "diary" ? wearDiary(days,S.calMonth <= TODAY.slice(0,7)) : logCalendar(y,m,days)}
+    ${S.logMode === "diary" ? wearDiary(days) : logCalendar(y,m,days)}
+    <div class="card"><ul class="log-totals" role="list" aria-label="${m} 月用香摘要">
+        <li><strong>${days.size}</strong><span>使用天數</span></li>
+        <li><strong>${perfumeCount}</strong><span>香水支數</span></li>
+        <li><strong>${entries.length}</strong><span>紀錄筆數</span></li>
+      </ul></div>
     ${days.size || cold.length ? `<div class="stats">
       ${days.size ? `<div class="card month-usage" aria-label="${m} 月用香統計">
         <strong>${m} 月最常用</strong>
@@ -1599,17 +1645,69 @@ function renderLog(){
     </div>` : ""}`;
 }
 
+function backupImportPlan(data,current){
+  const counts = {}, versions = [];
+  for (const group of ["perfumes","wears"]) {
+    const c = counts[group] = {add:0,overwrite:0,restore:0,remove:0};
+    for (const [id,value] of Object.entries(data[group])) {
+      const previous = Object.hasOwn(current[group],id) ? current[group][id] : null;
+      versions.push([group,id,!!previous,previous?.t ?? null,!!previous?.del]);
+      if (value.del) c.remove++;
+      else if (!previous) c.add++;
+      else if (previous.del) c.restore++;
+      else c.overwrite++;
+    }
+  }
+  return {...counts,stamp:JSON.stringify(versions)};
+}
+function canConfirmBackup(preview,raw,plan){
+  return Boolean(preview && preview.raw === raw && preview.plan.stamp === plan.stamp);
+}
+let pendingBackup = null;
+function renderBackupPreview(){
+  const box = $("#backup-preview"), copy = $("#backup-preview-copy");
+  if (!box || !copy) return;
+  box.hidden = !pendingBackup;
+  if (!pendingBackup) { copy.textContent = ""; return; }
+  const {perfumes,wears} = pendingBackup.plan;
+  const line = (name,c) => `${name}：新增 ${c.add}、覆蓋 ${c.overwrite}${c.restore ? `、恢復 ${c.restore}` : ""}${c.remove ? `、套用刪除標記 ${c.remove}` : ""}。`;
+  copy.textContent = line("香水",perfumes) + " " + line("使用紀錄",wears) +
+    (Sync.on ? " 已連結 Google 的裝置，匯入結果也會在下次同步時備份。" : "");
+}
 function renderPrefs(){
-  const el = $("#v-prefs");
+  const el = $("#v-prefs"), oldInput = $("#io");
+  const draft = oldInput?.value || "";
+  const restoreOpen = $("#backup-restore")?.open;
+  const hadFocus = oldInput && document.activeElement === oldInput;
+  const cursor = hadFocus ? [oldInput.selectionStart,oldInput.selectionEnd] : null;
+  if (pendingBackup && pendingBackup.raw !== draft) pendingBackup = null;
   el.innerHTML = `<h2>Google 雲端硬碟同步</h2>
-    <div class="card" style="display:grid;gap:10px">
+    <div class="card prefs-card">
       ${!GOOGLE_CLIENT_ID ? `<div class="small muted">Google 登入還沒設定好。設定完成後，這裡會出現登入按鈕。</div>`
-      : Sync.on ? `<div class="small">已連結 Google 雲端硬碟，備份檔名「${esc(Sync.FILE)}」。</div>
-          <div class="small muted">上次同步：${Sync.last ? fmtTime(Sync.last) : "還沒有"}${Sync.dirty ? "・有變更還沒同步" : ""}</div>
-          <div class="actions" style="margin:0"><button class="btn primary" data-act="sync">立即同步</button><button class="btn ghost" data-act="gd-stop">停止同步</button></div>`
-      : `<div class="small muted">登入後，每次記錄或修改都會自動備份到你的 Google 雲端硬碟。換手機時登入同一個 Google 帳號，資料就會回來。</div>
+      : Sync.on ? `<strong id="prefs-sync-state" role="status">${driveSyncState(Sync).label}</strong>
+          <div class="small muted">上次成功同步：${Sync.last ? fmtTime(Sync.last) : "還沒有"}${Sync.dirty ? "・有變更尚未同步" : ""}</div>
+          <div class="actions" style="margin:0"><button class="btn primary" data-act="sync" id="prefs-sync-action">立即同步</button><button class="btn ghost" data-act="gd-stop" id="prefs-sync-stop">停止同步</button></div>`
+      : `<div class="small muted">授權有效時，修改會自動同步至 Google 雲端硬碟。換手機時，登入同一帳號並完成同步即可取回備份。</div>
           <button class="btn primary wide" data-act="sync">用 Google 登入並開始同步</button>`}
     </div>
+    <h2>手動備份與匯入</h2>
+    <div class="card prefs-card">
+      <div class="small muted">資料存在這個瀏覽器。匯出的備份可另存到記事本，匯入不會清空未包含在備份裡的資料。</div>
+      <button type="button" class="btn ghost" data-act="export">複製備份資料</button>
+      <textarea class="io" id="export-copy" aria-label="可手動複製的備份資料" readonly hidden></textarea>
+      <details class="disclosure backup-restore" id="backup-restore"${restoreOpen ? " open" : ""}>
+        <summary>匯入備份</summary>
+        <div class="backup-body">
+          <textarea class="io" id="io" placeholder="貼上備份資料（JSON）" aria-label="貼上備份資料"></textarea>
+          <button type="button" class="btn ghost" data-act="import" id="import-btn">預覽匯入</button>
+          <div id="backup-preview" class="backup-preview" hidden>
+            <div class="small" id="backup-preview-copy" role="status"></div>
+            <button type="button" class="btn primary" data-act="import-confirm">確認匯入</button>
+          </div>
+        </div>
+      </details>
+    </div>
+    <h2>其他設定</h2>
     <h2>Codex 自動查香水</h2>
     <div class="card">
       ${codexPair() ? `<p class="small">已配對。輸入香水品名就會用電腦上的 Codex 查詢。</p>
@@ -1619,13 +1717,6 @@ function renderPrefs(){
             <input id="codex-pair-code" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false">
           </div><div><button class="btn ghost" type="submit">連接 Codex</button></div>
           <span id="codex-pair-status" class="small muted" role="status" hidden></span></form>`}
-    </div>
-    <h2>手動備份</h2>
-    <div class="card" style="display:grid;gap:10px">
-      <div class="small muted">資料存在這支手機的瀏覽器裡。也可以把備份資料複製出來，自己貼到記事本保存。</div>
-      <button class="btn ghost" data-act="export">複製備份資料</button>
-      <textarea class="io" id="io" placeholder="貼上備份資料（JSON）後按「匯入」" aria-label="備份資料"></textarea>
-      <div class="actions" style="margin:0"><button class="btn ghost" data-act="import" id="import-btn">匯入</button></div>
     </div>
     <details class="disclosure prefs-about">
       <summary>推薦怎麼算</summary>
@@ -1640,6 +1731,14 @@ function renderPrefs(){
         <div>・已用完、願望清單、試香紀錄的香水不會推薦</div>
       </div>
     </details>`;
+  const input = $("#io");
+  input.value = draft;
+  if (hadFocus && restoreOpen) {
+    input.focus({preventScroll:true});
+    input.setSelectionRange(...cursor);
+  }
+  renderBackupPreview();
+  Sync.chip();
 }
 
 /* ---------- sheets ---------- */
@@ -2902,7 +3001,7 @@ document.addEventListener("input", e => {
   S.intentPreview = null;
   for (const element of e.target.form.querySelectorAll("[data-intent-preview]")) element.remove();
 });
-let delArm = null, importArm = null;
+let delArm = null;
 function confirmDelete(button, message){
   if (delArm?.button === button) {
     delArm = null;
@@ -3096,28 +3195,59 @@ document.addEventListener("click", async e => {
       if (e.detail === 0) $('.log-mode [aria-pressed="true"]').focus({preventScroll:true});
       break;
     case "month": {
-      const [y,m] = S.calMonth.split("-").map(Number);
-      const d = new Date(y,m-1+Number(v),1);
-      S.calMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+      S.calMonth = logMonthFor(S.calMonth,v === "current" ? v : Number(v),TODAY.slice(0,7));
       renderLog();
-      if (e.detail === 0) $(`.cal-head [data-v="${v}"]`).focus({preventScroll:true});
+      if (e.detail === 0) {
+        const target = $(`.cal-head [data-v="${v}"]:not(:disabled)`) || $(".cal-head [data-v='-1']");
+        target?.focus({preventScroll:true});
+      }
+      break;
+    }
+    case "log-backfill": {
+      S.logMode = "calendar";
+      renderLog();
+      const target = $(".log-calendar .is-today") || $(".log-calendar .day[data-act='day']:not(:disabled)");
+      target?.focus();
       break;
     }
     case "day": daySheet(v); break;
     case "edit-day": if (S.perfumes.length) editDaySheet(v); break;
     case "export": {
       const data = JSON.stringify(Store.data);
-      const io = $("#io"); io.value = data;
       try { await navigator.clipboard.writeText(data); toast("已複製，貼到記事本保存即可"); }
-      catch { io.focus(); io.select(); toast("已放進下方文字框，請全選複製"); }
+      catch {
+        const field = $("#export-copy");
+        if (field) { field.hidden = false; field.value = data; field.focus(); field.select(); }
+        toast("已放進備份文字框，請全選複製");
+      }
       break;
     }
     case "import": {
-      let data; try { data = Store.normalize(JSON.parse($("#io").value)); } catch { toast("格式不正確，請貼上完整的備份資料"); break; }
-      const np = Object.values(data.perfumes).filter(p => !p.del).length, nw = Object.values(data.wears).filter(w => !w.del).length;
-      if (!np && !nw) { toast("備份裡沒有可匯入的資料"); break; }
-      if (!importArm) { importArm = true; b.textContent = `匯入 ${np} 支香水、${nw} 筆紀錄（同一筆會覆蓋）？再點一次`; setTimeout(() => { importArm = false; if (b.isConnected) b.textContent = "匯入"; }, 5000); break; }
-      importArm = false;
+      const raw = $("#io").value;
+      pendingBackup = null;
+      renderBackupPreview();
+      let data;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || (parsed.app && parsed.app !== "perfume-cabinet")) throw new Error("backup");
+        data = Store.normalize(parsed);
+      } catch { toast("格式不正確，請貼上完整的備份資料"); break; }
+      if (![...Object.values(data.perfumes),...Object.values(data.wears)].some(record => !record.del)) {
+        toast("備份裡沒有可匯入的資料"); break;
+      }
+      pendingBackup = {raw,data,plan:backupImportPlan(data,Store.data)};
+      renderBackupPreview();
+      break;
+    }
+    case "import-confirm": {
+      const raw = $("#io").value, preview = pendingBackup;
+      if (!preview || !canConfirmBackup(preview,raw,backupImportPlan(preview.data,Store.data))) {
+        pendingBackup = null; renderBackupPreview();
+        toast("備份內容或現有資料已變更，請重新預覽"); break;
+      }
+      const data = preview.data;
+      pendingBackup = null;
+      $("#io").value = "";
       // 匯入的資料視為最新
       const now = Date.now();
       Object.values(data.perfumes).forEach(p => { p.t = now; delete p.b; Store.data.perfumes[p.id] = p; });
@@ -3128,6 +3258,7 @@ document.addEventListener("click", async e => {
   }
 });
 document.addEventListener("input", e => {
+  if (e.target.id === "io") { pendingBackup = null; renderBackupPreview(); return; }
   if (e.target.id !== "shelf-q") return;
   S.q = e.target.value;
   renderShelfResults();
