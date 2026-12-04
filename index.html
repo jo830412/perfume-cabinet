@@ -308,6 +308,12 @@ textarea.io{min-height:140px;font-family:ui-monospace,"SFMono-Regular",Consolas,
 /* 香水圖片：白底相片框（瓶身照本身是白底），兩種主題都用白色 */
 .ph{display:block;border-radius:10px;overflow:hidden;flex:none}
 .ph img{display:block;width:100%;height:100%;object-fit:contain}
+@supports selector(:has(*)){
+/* Trim the transparent margin in the official Explorer Extreme packshot without altering the photo. */
+.ph:has(> img[src="./bottles/explorer-extreme.png"]){position:relative}
+.ph > img[src="./bottles/explorer-extreme.png"]{position:absolute;left:50%;bottom:6%;width:auto;height:118%;max-width:none;pointer-events:none;transform:translateX(-50%)}
+.ph-shelf > img[src="./bottles/explorer-extreme.png"]{bottom:0}
+}
 .ph img[data-masked]{-webkit-mask:var(--bottle-mask) center / contain no-repeat;mask:var(--bottle-mask) center / contain no-repeat}
 .ph:has(img[data-cutout]){display:grid;place-items:center}
 .ph img[data-cutout]{height:auto;aspect-ratio:1;transform:scale(1.8)}
