@@ -1151,8 +1151,14 @@ function fragranticaId(source){
   const match = String(source || "").match(FRAGRANTICA_PAGE);
   return match?.[1] || match?.[2];
 }
+function bundledBottle(p){
+  const entry = Store.bundle?.details?.[fragranticaId(p.source)]?.bottleImage;
+  return /^bottles\/[a-z\d-]+\.png$/.test(entry?.path || "") ? entry : null;
+}
 function imgUrl(p){
   if (p.photo) return p.photo;
+  const bundled = bundledBottle(p);
+  if (bundled) return "./" + bundled.path;
   if (/^data:image\/(?:webp|png);base64,[a-z\d+/=]+$/i.test(p.bottleCutout || "")) return p.bottleCutout;
   if (/^bottles\/[a-z\d-]+\.jpg$/.test(p.catalogImage || "")) return "./" + p.catalogImage;
   const codexImage = globalThis.PerfumeCodex?.secureUrl(p.codexImage);
@@ -1197,6 +1203,7 @@ const BOTTLE_MASKS = new Set(["17","468","1826","3962","4023","4774","8282","909
   "49912","51692","52002","55040","64105","65738","67370","68627","75182","89146","113429","127045"]);
 const PREPARED_BOTTLES = new Set(["purpose-edp","purpose-50","aventus-edp"]);
 function preparedBottle(url){
+  if (/^\.\/bottles\/[a-z\d-]+\.png$/.test(url || "")) return true;
   const cutout = url?.match(/^\.\/bottles\/([a-z\d-]+)\.jpg$/)?.[1];
   return PREPARED_BOTTLES.has(cutout) || BOTTLE_MASKS.has(url?.match(/\.(\d+)\.jpg$/)?.[1]);
 }
@@ -1964,7 +1971,7 @@ function detailSheet(id){
           ${officialNotes && officialNotes.text === p.notes && /^https:\/\/[^\s]+$/i.test(officialNotes.source) ? `<dt>香調文字</dt><dd><a href="${esc(officialNotes.source)}" target="_blank" rel="noopener">品牌官網</a></dd>` : ""}
           ${fragranticaId(p.source) ? `<dt>資料來源</dt><dd><a href="${esc(p.source)}" target="_blank" rel="noopener">Fragrantica 頁面</a></dd>` : ""}
           ${/^https:\/\/[^\s]+$/i.test(p.catalogSource || "") ? `<dt>版本資料</dt><dd><a href="${esc(p.catalogSource)}" target="_blank" rel="noopener">${p.catalogSource.startsWith("https://www.scento.com/") ? "Scento" : "香水資料來源"}</a></dd>` : ""}
-          ${globalThis.PerfumeCodex?.secureUrl(p.codexImageSource) ? `<dt>瓶照來源</dt><dd><a href="${esc(p.codexImageSource)}" target="_blank" rel="noopener">產品頁面</a></dd>` : ""}
+          ${/^https:\/\/[^\s]+$/i.test(bundledBottle(p)?.source || "") ? `<dt>瓶照來源</dt><dd><a href="${esc(bundledBottle(p).source)}" target="_blank" rel="noopener">品牌官網</a></dd>` : globalThis.PerfumeCodex?.secureUrl(p.codexImageSource) ? `<dt>瓶照來源</dt><dd><a href="${esc(p.codexImageSource)}" target="_blank" rel="noopener">產品頁面</a></dd>` : ""}
         </dl>
       </div>
     </details>
