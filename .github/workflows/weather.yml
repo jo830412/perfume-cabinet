@@ -1,0 +1,55 @@
+name: Refresh CWA weather
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/weather.yml"
+      - "scripts/fetch-cwa-weather.mjs"
+      - "towns.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cwa-weather
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch public forecasts
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: node scripts/fetch-cwa-weather.mjs "$RUNNER_TEMP/forecast-output"
+      - name: Publish forecasts
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUBLISH="$RUNNER_TEMP/weather-publish"
+          EXISTING="$(git ls-remote --heads origin refs/heads/weather-data)"
+          if [[ -n "$EXISTING" ]]; then
+            git fetch --no-tags origin refs/heads/weather-data
+            git worktree add --detach "$PUBLISH" FETCH_HEAD
+          else
+            git worktree add --detach "$PUBLISH" HEAD
+            git -C "$PUBLISH" switch --orphan weather-data
+          fi
+          mkdir -p "$PUBLISH/forecast"
+          cp "$RUNNER_TEMP/forecast-output/"*.json "$PUBLISH/forecast/"
+          git -C "$PUBLISH" config user.name "github-actions[bot]"
+          git -C "$PUBLISH" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$PUBLISH" add -- forecast/
+          if ! git -C "$PUBLISH" diff --cached --quiet; then
+            git -C "$PUBLISH" commit -m "Refresh public CWA forecast data"
+            git -C "$PUBLISH" push origin HEAD:refs/heads/weather-data
+          fi
