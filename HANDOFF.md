@@ -175,11 +175,11 @@
 ## 4. 天氣
 
 1. 取得手機定位，用 `towns.json` 找出最近的鄉鎮
-2. 抓中央氣象署該縣市的鄉鎮 3 天預報（`F-D0047-0XX`），授權碼 `CWA_KEY` 在 `index.html`
+2. 讀取 GitHub `weather-data` 分支上的中央氣象署鄉鎮 3 天預報（`F-D0047-0XX`）
 3. 拿不到定位時改用新北市淡水區
 4. 結果快取 30 分鐘（localStorage `wx`）
 
-氣象署授權碼放在公開網頁上，使用者知道也同意，最壞情況只是被別人用到每日上限。
+GitHub Actions 的 `weather.yml` 每 3 小時執行，使用 Repository Secret `CWA_API_KEY` 取得全台 22 縣市預報，寫入 `weather-data` 分支。資料更新與 App 的 Pages 發布分開，因此定期更新天氣時不會改 App 版號。公開資料只包含預報欄位，不含授權碼。若超過 12 小時沒有更新，前端會停止採用這份預報；必要時可在 GitHub Actions 手動執行 Refresh CWA weather。
 
 ---
 

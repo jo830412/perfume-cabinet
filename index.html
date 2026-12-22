@@ -723,8 +723,8 @@ const wearsOn = date => S.wearList.filter(w => w.date === date);
 const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 /* ---------- 天氣：用手機定位找最近的鄉鎮市區，抓中央氣象署的逐時預報 ---------- */
-// 中央氣象署開放資料平臺的會員授權碼（免費，公開在網頁上沒有費用風險）
-const CWA_KEY = "CWA-63299957-C385-46AD-9EFC-3304B27BAC5E";
+// 中央氣象署預報由 GitHub 排程更新。
+const CWA_FORECAST_BASE = "https://raw.githubusercontent.com/jo830412/perfume-cabinet/weather-data/forecast/";
 const FALLBACK_PLACE = {county:"新北市", town:"淡水區"}; // 抓不到定位時用
 let TOWNS = null;
 async function loadTowns(){
@@ -813,11 +813,21 @@ const Weather = {
       const [towns, pos] = await Promise.all([loadTowns(), getPosition()]);
       const near = pos && nearestTown(towns.towns, pos);
       const place = near ? Object.assign(near, {gps:true}) : Object.assign({}, FALLBACK_PLACE, {gps:false});
-      const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/${towns.ds[place.county]}?Authorization=${CWA_KEY}` +
-        `&LocationName=${encodeURIComponent(place.town)}&ElementName=${encodeURIComponent("溫度,體感溫度,相對濕度,3小時降雨機率,天氣現象")}`;
-      const j = await fetch(url).then(r => { if (!r.ok) throw 0; return r.json(); });
-      const loc = j.records.Locations[0].Location[0];
-      S.weather = buildWeather(loc, place); lsSet("wx", S.weather);
+      const dataset = towns.ds[place.county];
+      if (!/^F-D0047-[0-9]{3}$/.test(dataset)) throw new Error("Unknown weather dataset");
+      const j = await fetch(CWA_FORECAST_BASE + dataset + ".json", {cache:"no-cache"})
+        .then(r => { if (!r.ok) throw 0; return r.json(); });
+      const generatedAt = Date.parse(j.generatedAt);
+      const age = Date.now() - generatedAt;
+      if (j.dataset !== dataset || !Number.isFinite(age) || age < -5*60e3 || age > 12*60*60e3)
+        throw new Error("Forecast is unavailable or stale");
+      const loc = j.locations?.find(x => x.LocationName === place.town);
+      if (!loc) throw new Error("Township forecast unavailable");
+      S.weather = buildWeather(loc, place);
+      S.weather.at = new Date(generatedAt).toLocaleTimeString("zh-TW", {
+        hour:"2-digit", minute:"2-digit", hourCycle:"h23", timeZone:"Asia/Taipei"
+      });
+      lsSet("wx", S.weather);
       applyWeather();
       if (S.view === "today") renderToday();
       return true;
