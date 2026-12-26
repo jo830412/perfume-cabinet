@@ -2258,7 +2258,13 @@ function repairBrandKeys(v){
 }
 function repairTitleMatch(p,v){
   const title = repairNameKey(p.name);
-  return repairBrandKeys(v).some(brand => [v.name,...v.aliases].some(n => title === brand + repairNameKey(n)));
+  const brands = repairBrandKeys(v);
+  const names = [...new Set([v.name,...v.aliases].map(repairNameKey))];
+  // 購物網站常複製成「英文品牌 英文名 中文品牌 中文名 淡香精」。
+  // 只允許兩段均為同一已確認香水的品牌與別名，不能任意略過後綴。
+  const branded = brands.flatMap(brand => names.map(name => brand + name));
+  const parts = [...branded,...names];
+  return branded.includes(title) || branded.some(first => parts.some(second => title === first + second));
 }
 function newCatalogMatch(p,b=Store.bundle){
   if (!p?.name) return null;

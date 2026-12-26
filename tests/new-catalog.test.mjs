@@ -50,3 +50,10 @@ test('full brand and product pasted into title repairs the exact existing record
  assert.equal(api.newCatalogMatch({brand:'Other',name:'像你這樣的人'}),null);
  assert.equal(api.newCatalogMatch({brand:'Diptyque',name:'Diptyque Eau de Minthé',conc:'EDT'}),null);
 });
+test('actual bilingual retailer-style pasted title repairs incorrect brand and missing concentration',()=>{
+ const p={id:'exact',brand:'像你這樣的人',name:"Etat Libre d'Orange You or Someone Like You 解放橘郡 像你這樣的人淡香精",conc:'',rating:null,t:1};
+ api.Store.data={perfumes:{exact:p},wears:{}};api.Store.fillNewCatalogDetails(data);
+ assert.equal(p.brand,'Etat Libre d’Orange');assert.equal(p.name,'You or Someone Like You');assert.equal(p.conc,'EDP');assert.equal(p.catalogImage,'bottles/you-edp.png');assert.match(p.notes,/青草/);assert.equal(p.id,'exact');assert.equal(p.t,1);
+ assert.equal(api.newCatalogMatch({brand:'其他',name:"Etat Libre d'Orange You or Someone Like You 解放橘郡 其他香水淡香精"}),null);
+ assert.equal(api.newCatalogMatch({brand:'其他',name:"Etat Libre d'Orange You or Someone Like You 解放橘郡 像你這樣的人淡香水"}),null);
+});
