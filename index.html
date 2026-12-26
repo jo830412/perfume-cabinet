@@ -490,7 +490,7 @@ html,body{margin:0}
 (() => {
 "use strict";
 // Fragrantica 主要香調（accord）→ 名稱與色票
-const ACC = {woody:["木質","#8A6A4A"],citrus:["柑橘","#D4B21F"],aromatic:["芳香","#3E9C84"],amber:["琥珀","#BC5A14"],musky:["麝香","#B5A3C4"],
+const ACC = {patchouli:["廣藿香","#726340"],tropical:["熱帶果香","#CB7630"],woody:["木質","#8A6A4A"],citrus:["柑橘","#D4B21F"],aromatic:["芳香","#3E9C84"],amber:["琥珀","#BC5A14"],musky:["麝香","#B5A3C4"],
   freshspicy:["清新辛香","#7DAE36"],softspicy:["柔和辛香","#D9805F"],warmspicy:["溫暖辛香","#C0391B"],oud:["沉香","#5E4636"],earthy:["泥土","#6B5D45"],
   powdery:["粉感","#B29BC9"],balsamic:["香脂","#9A6B4F"],green:["綠意","#3F9A3A"],fresh:["清新","#5FB4CF"],herbal:["草本","#6E9152"],fruity:["果香","#D2493A"],
   leather:["皮革","#6E4630"],smoky:["煙燻","#757580"],sweet:["甜香","#D8608A"],rose:["玫瑰","#D23C6A"],animalic:["動物","#80603F"],metallic:["金屬","#8C96A3"],
@@ -666,7 +666,7 @@ function normalizeLegacySeasons(p){
   return {...p,seasons:Object.keys(known).length ? known : undefined,seasonDataVersion:SEASON_DATA_VERSION};
 }
 // 僅提供公開香水資料，現有收藏與個人欄位沿用原本的儲存機制。
-function withPublicProfiles(b){
+function withOrangeProfile(b){
   const id = "43531";
   const item = b.variants?.find(p => p.catalogImage === "bottles/you-edp.png" && p.conc === "EDP");
   if (!item || b.details?.[id]) return b;
@@ -690,6 +690,116 @@ function withPublicProfiles(b){
   return {...b, variants:b.variants.map(p => p === item ? entry : p),
     ratings:{...b.ratings,[id]:details.rating},details:{...b.details,[id]:details}};
 }
+
+// 公開的版本資料與收藏分開。香調及使用時機按 Fragrantica 圖表最長的一條為 100。
+// 投票數為頁面顯示值（千票以上可能經過四捨五入），線性換算 1–5 分並取最接近的半分。
+function voteMetrics(longevity,sillage){
+  const score=counts=>{
+    const n=counts.reduce((a,b)=>a+b,0);
+    const sum=counts.reduce((a,v,i)=>a+v*(1+4*i/(counts.length-1)),0);
+    return Math.round(2*sum/n)/2;
+  };
+  const format=(counts,labels)=>counts.map((n,i)=>labels[i]+" "+n).join(" ");
+  return {longevity:score(longevity),strength:score(sillage),votes:{
+    longevity:format(longevity,["差","弱","中度","持久","非常持久"]),
+    sillage:format(sillage,["柔和","中度","厚重","強大"])
+  }};
+}
+function withPublicProfiles(raw){
+  const b=withOrangeProfile(raw);
+  if (b.editionProfiles) return b;
+  const supplements={
+    "106403":{accords:[["citrus",100],["leather",91],["patchouli",87],["woody",85],["freshspicy",66],
+      ["warmspicy",65],["aromatic",64],["animalic",60],["earthy",56],["smoky",48]]},
+    "113429":{catalogSource:"https://www.chanel.com/tw/fragrance/p/107210/bleu-de-chanel-lexclusif-parfum-spray/"},
+    "8282":{notes:"前調：柳橙、葡萄柚｜中調：燧石｜後調：木質調、橡苔、安息香｜整體香調：品牌列出雪松、葡萄柚、紫蘇。前中後調參考 Fragrantica。"},
+    "100897":{
+      accords:[["woody",100],["warmspicy",83],["amber",64],["oud",54],["freshspicy",50],["leather",50],["aromatic",49],["powdery",48]],
+      seasons:{winter:100,spring:69,summer:28,fall:88,day:59,night:87},
+      ...voteMetrics([24,12,44,248,1300],[35,103,391,1100])
+    },
+    "9828":{
+      accords:[["fruity",100],["sweet",69],["woody",68],["leather",64],["citrus",60],
+        ["smoky",57],["musky",56],["fresh",52],["tropical",52],["mossy",47]],
+      seasons:{winter:44,spring:97,summer:100,fall:73,day:98,night:67},
+      ...voteMetrics([848,1600,6900,6300,1700],[2000,9400,4600,1300])
+    },
+    "54387":{
+      source:"https://www.fragrantica.asia/perfume/Diptyque/Eau-de-Minthe-54387.html",
+      notes:"前調：薄荷、肉豆蔻｜中調：天竺葵、玫瑰｜後調：廣藿香｜整體香調：品牌列出薄荷、天竺葵、廣藿香與玫瑰氧化物。前中後調參考 Fragrantica。",
+      accords:[["freshspicy",100],["aromatic",87],["green",73],["rose",58],["patchouli",56],["warmspicy",51],["woody",45]],
+      seasons:{winter:25,spring:98,summer:100,fall:45,day:96,night:24},
+      ...voteMetrics([26,59,339,99,17],[86,379,87,31])
+    },
+    "12192":{
+      brand:"Tom Ford",name:"Neroli Portofino",conc:"EDP",aliases:["暖陽橙花","地中海橙花"],
+      source:"https://www.fragrantica.asia/perfume/Tom-Ford/Neroli-Portofino-12192.html",
+      catalogSource:"https://www.tomfordbeauty.com/products/neroli-portofino-eau-de-parfum",
+      notes:"前調：佛手柑、柑橘、檸檬、苦橙、薰衣草、迷迭香、桃金孃｜中調：橙花、苦橙花、茉莉、海桐｜後調：琥珀、黃葵籽、當歸",
+      families:["citrus","whitefloral","aromatic"],
+      accords:[["citrus",100],["whitefloral",72],["aromatic",53],["freshspicy",52],["fresh",41]],
+      seasons:{winter:6,spring:63,summer:100,fall:12,day:88,night:16},
+      ...voteMetrics([426,923,2200,552,152],[1200,2500,555,250])
+    }
+  };
+  const ratings={"54387":3.63,"12192":3.97,...b.ratings};
+  const editionProfiles={};
+  function complete(item){
+    const id=item.catalogImage==="bottles/minthe-edp.png" && item.conc==="EDP" ? "54387" : fragranticaId(item.source);
+    if (!id || !supplements[id]) return item;
+    const entry={...item,...supplements[id]};
+    // 只取目錄的香水資訊，不能將內建資料的個人設定複製給另一筆。
+    const profile={};
+    for (const k of ["brand","name","conc","aliases","source","catalogSource","catalogImage",...DETAIL_FIELDS]){
+      const value=supplements[id][k] ?? b.details?.[id]?.[k] ?? item[k];
+      if (value!=null) profile[k]=value;
+    }
+    editionProfiles[id]=profile;
+    return entry;
+  }
+  const variants=[...(b.variants||[])];
+  if (!variants.some(x=>fragranticaId(x.source)==="12192")) variants.push(supplements["12192"]);
+  return {...b,ratings,editionProfiles,perfumes:(b.perfumes||[]).map(complete),variants:variants.map(complete)};
+}
+// 已有來源、品名和濃度須能相互核對。不同濃度、同系列其他款及衝突連結一律跳過。
+function fillEditionData(b,records){
+  if (!b.editionProfiles) return;
+  const inRange=(v,lo,hi)=>Number.isFinite(v) && v>=lo && v<=hi;
+  const blank=v=>v==null || v==="" || (Array.isArray(v)&&!v.length);
+  for (const p of records) {
+    if (p.del || !p.brand || !p.name) continue;
+    const fid=fragranticaId(p.source);
+    if (p.source && !fid) continue;
+    const brand=catalogText(remoteCatalogQuery(p.brand)), name=catalogName(p.name);
+    const conc=catalogConc(p.conc);
+    const suffix=catalogText(p.name).match(VERSION_SUFFIX)?.[1];
+    if (suffix && conc && catalogConc(suffix)!==conc) continue;
+    const matches=Object.entries(b.editionProfiles).filter(([key,e])=>
+      (!fid || key===fid) && catalogText(e.brand)===brand &&
+      [e.name,...(e.aliases||[])].some(n=>catalogName(n)===name));
+    if (matches.length!==1) continue;
+    const [id,entry]=matches[0];
+    const target=catalogConc(entry.conc);
+    if (!conc && !fid) continue;
+    // L’Exclusif 舊版曾列作 Extrait。這個名稱修正不套用到一般 Bleu de Chanel。
+    if (id==="113429" && conc==="extrait" && !suffix && target==="parfum") p.conc=entry.conc;
+    else if ((conc && target!==conc) || (suffix && catalogConc(suffix)!==target)) continue;
+    for (const key of ["source","conc","catalogSource","catalogImage","families","votes","notes"]){
+      if (blank(p[key]) && entry[key]!=null) p[key]=entry[key];
+    }
+    if (id==="113429" && p.notes==="琥珀、木質調、勞丹脂、檀香" && entry.notes) p.notes=entry.notes;
+    if (id==="8282" && ["雪松、葡萄柚、紫蘇","整體香調：雪松、葡萄柚、紫蘇"].includes(p.notes)) p.notes=entry.notes;
+    if (id==="54387" && ["薄荷、天竺葵、廣藿香、玫瑰氧化物","整體香調：薄荷、天竺葵、廣藿香、玫瑰氧化物"].includes(p.notes)) p.notes=entry.notes;
+    if (entry.accords && !p.accords?.some?.(a=>Array.isArray(a) && a[0] && inRange(a[1],.01,100))) p.accords=entry.accords;
+    for (const [k,v] of Object.entries(entry.seasons || {})){
+      if (!inRange(p.seasons?.[k],0,100)) p.seasons={...p.seasons,[k]:v};
+    }
+    for (const k of ["strength","longevity"]) if (!inRange(p[k],1,5) && inRange(entry[k],1,5)) p[k]=entry[k];
+    if (!inRange(p.fragranticaRating,1,5) && inRange(b.ratings[id],1,5)) p.fragranticaRating=b.ratings[id];
+  }
+}
+
+
 const Store = {
   bundle: null,
   data: {perfumes:{}, wears:{}},
@@ -726,6 +836,8 @@ const Store = {
         p.notes = correction.text; // 不更動個人資料的同步版本。
       }
       if (!det || p.detailsVer === det.ver) continue;
+      // 這批版本另按品牌、品名和來源核對補空，舊版詳情不能覆蓋手動的數值。
+      if (b.editionProfiles?.[fid]) continue;
       for (const key of DETAIL_FIELDS) {
         if (det.fillMissingOnly) {
           const value = p[key];
@@ -828,6 +940,7 @@ const Store = {
     this.fillNewCatalogDetails(b);
     this.applyDetails(b);
     this.fillWishlistDetails(b);
+    fillEditionData(b,Object.values(this.data.perfumes));
   },
   // 每筆資料各自比修改時間，新的贏
   merge(remote){
@@ -855,6 +968,7 @@ const Store = {
       if (this.bundle) {
         this.fillNewCatalogDetails(this.bundle,[r]);
         this.applyDetails(this.bundle,[r]);
+        fillEditionData(this.bundle,[r]);
       }
     }
     this.data.perfumes[r.id] = r;
@@ -2291,7 +2405,7 @@ function detailSheet(id){
     ${ratedPeriods.length || p.accords?.length ? `<div class="charts">
       ${ratedPeriods.length ? `<div><div class="label">季節與時段適用度</div><div class="seabars">${ratedPeriods.map(([k,l]) =>
           `<div class="sb"><span class="st"><i style="height:${p.seasons[k]}%"></i></span><span>${l}</span></div>`).join("")}</div></div>` : ""}
-      ${(p.accords && p.accords.length) ? `<div><div class="label">主要香調</div><div class="accbars">${p.accords.slice(0,6).map(([k,v]) =>
+      ${(p.accords && p.accords.length) ? `<div><div class="label">主要香調 · 相對強度</div><div class="accbars">${p.accords.slice(0,6).map(([k,v]) =>
           `<div class="ab"><span>${esc(accName(k))}</span><span class="at"><i style="width:${num(v,0)}%;background:${accColor(k)}"></i></span></div>`).join("")}</div></div>` : ""}
       ${isOwned(p) ? `<div class="facts" style="margin-top:0">
         <div>${metric("擴散度", p.strength)}</div><div>${metric("持久度", p.longevity)}</div>
@@ -2473,7 +2587,7 @@ function applyPerfumeVersion(p,version){
 }
 
 const CATALOG_BRAND_ALIASES = {
-  "Hermès":["愛馬仕"], Chanel:["香奈兒"], Dior:["迪奧"], "Louis Vuitton":["LV","路易威登"],
+  "Tom Ford":["湯姆福特","TF"], "Hermès":["愛馬仕"], Chanel:["香奈兒"], Dior:["迪奧"], "Louis Vuitton":["LV","路易威登"],
   Montblanc:["萬寶龍"], Creed:["信仰","克里德"], Prada:["普拉達"], Burberry:["巴寶莉"], Diptyque:["蒂普提克"],
   Amouage:["愛慕"], "Etat Libre d’Orange":["ELDO","解放橘郡","解放橙郡","自由橘郡","自由橙郡"]
 };
@@ -3614,7 +3728,7 @@ function inspectShelf(items){
     if (match && p.brand && p.name && !p.customVersion) {
       const fid=fragranticaId(match.source);
       const b=Store.bundle;
-      const src={...match,...b.details?.[fid]};
+      const src={...match,...b.details?.[fid],...b.editionProfiles?.[fid]};
       const missing=v=>v==null || v==="" || (Array.isArray(v) && !v.length);
       for (const field of Object.keys(REPAIR_FIELDS)){
         if (field==="seasons"){

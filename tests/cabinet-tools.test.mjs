@@ -165,3 +165,64 @@ test("wear feedback respects the range of a route and keeps the old record if st
   await assert.rejects(a.Store.updateWear(id,{feedback:null}),/full/);
   assert.equal(a.Store.data.wears[id].feedback.fit,5);
 });
+
+test("existing editions receive missing public fields on load, without changing history or personal preferences",()=>{
+  const a=setup(),store=a.Store;
+  const local=(id,p)=>({...p,id,t:27,occ:["casual"],rating:5,photo:"local.png",memo:"custom",customVersion:true});
+  const prior=(key,patch={})=>local(key,{...catalog.perfumes.find(p=>p.id===key),...patch});
+  const preset=name=>catalog.variants.find(p=>p.name===name);
+  const incomplete={seasons:{winter:null,spring:41,summer:100,fall:20,day:93,night:0},strength:null,longevity:0};
+  const entries=[
+    prior("explorer",{detailsVer:catalog.details["106403"].ver}),
+    prior("bleu-exclusif",{conc:"Extrait",notes:catalog.details["113429"].notes}),
+    prior("terre",{detailsVer:catalog.details["8282"].ver}),
+    local("a",{...preset("Purpose 50"),accords:[]}),
+    local("b",{...preset("阿文圖斯 Aventus"),strength:0}),
+    local("c",{name:"Neroli Portofino",brand:"Tom Ford",conc:"EDP",...structuredClone(incomplete)}),
+    local("d",{...preset("Eau de Minthé"),source:"https://www.fragrantica.com/perfume/Diptyque/Eau-de-Minthe-54387.html",
+      notes:"前調：薄荷｜中調：玫瑰｜後調：廣藿香",...structuredClone(incomplete)})
+  ];
+  const history={day:{date:a.TODAY,perfumeId:"a",feedback:{power:"ok"},t:12}};
+  store.data={perfumes:Object.fromEntries(entries.map(p=>[p.id,p])),wears:structuredClone(history)};
+  store.mergeBundle(structuredClone(catalog));store.save(false);
+  assert.equal(a.S.perfumes.length,catalog.perfumes.length+4);
+  for(const r of a.inspectShelf(a.S.perfumes)){
+    assert.equal(r.issues.length,0,r.p.name+" "+r.issues.join(","));
+    assert.equal(Object.keys(r.patch).length,0,r.p.name);
+  }
+  const ps=store.data.perfumes;
+  assert.equal(ps["bleu-exclusif"].conc,"Parfum");
+  assert.equal(ps.explorer.accords[0][0],"citrus");
+  assert.match(ps.terre.notes,/中調：燧石.*紫蘇.*Fragrantica/);
+  assert.equal(ps.a.seasons.winter,100);assert.equal(ps.b.seasons.summer,100);
+  assert.ok(ps.a.strength>ps.b.strength && ps.b.strength>=ps.c.strength);
+  assert.equal(ps.c.seasons.winter,6);assert.equal(ps.d.seasons.winter,25);
+  for (const p of [ps.c,ps.d]){assert.equal(p.seasons.spring,41);assert.equal(p.seasons.night,0);}
+  for (const p of entries){
+    assert.equal(p.t,27);assert.equal(p.memo,"custom");assert.equal(p.rating,5);
+    assert.equal(p.photo,"local.png");assert.deepEqual(p.occ,["casual"]);
+  }
+  assert.deepEqual(store.data.wears,history);
+  const snapshot=JSON.stringify(store.data);
+  store.mergeBundle(store.bundle);
+  assert.equal(JSON.stringify(store.data),snapshot);
+  assert.ok(a.recommend(a.TODAY,ctx).every(row=>Number.isFinite(row.score)));
+});
+test("edition supplements respect other concentrations, conflicting sources and custom edits",async()=>{
+  const a=setup(),store=a.Store;
+  const base={brand:"Tom Ford",name:"Neroli Portofino",conc:"EDP"};
+  const other=[{...base,conc:"Parfum"},{...base,name:"Neroli Portofino Forte"},{...base,name:"Neroli Portofino Parfum"},
+    {...base,source:"https://www.fragrantica.com/p/92469"},
+    {brand:"Chanel",name:"Bleu de Chanel",conc:"Extrait"},{name:"Purpose",brand:"Amouage",conc:"EDP"},
+    {name:"Aventus Cologne",brand:"Creed",conc:"EDP"},{...base,del:true}];
+  for(const [i,p] of other.entries()){
+    const id="test-"+i;
+    await store.savePerfume({...p,id},true);
+    assert.equal(store.data.perfumes[id].accords,undefined);
+    assert.equal(store.data.perfumes[id].conc,p.conc);
+  }
+  await store.savePerfume({...base,id:"chosen",notes:"personal",longevity:4.5,strength:1,fragranticaRating:4.8},true);
+  const item=store.data.perfumes.chosen;
+  assert.equal(item.notes,"personal");assert.equal(item.longevity,4.5);assert.equal(item.strength,1);
+  assert.equal(item.fragranticaRating,4.8);assert.match(item.source,/12192/);assert.equal(item.seasons.summer,100);
+});
