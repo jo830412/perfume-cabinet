@@ -673,6 +673,18 @@ const Store = {
       }
     }
   },
+  // 對新增的已確認版本，只補既有紀錄缺少的欄位，不改個人資料、ID 或時間戳。
+  fillNewCatalogDetails(b){
+    for (const p of Object.values(this.data.perfumes)) {
+      const match = !p.del && newCatalogMatch(p,b);
+      if (!match) continue;
+      for (const key of ["conc","notes","families","catalogSource","catalogImage"]) {
+        const value = p[key];
+        if ((value == null || value === "" || (Array.isArray(value) && !value.length)) && match[key] != null) p[key] = match[key];
+      }
+      p.aliases = [...new Set([...(p.aliases || []),match.name,...match.aliases])];
+    }
+  },
   // 更新網站附的香水資料並保留個人欄位；跳過已刪除的香水和無須更正的自訂資料。
   mergeBundle(b){
     this.bundle = b;
@@ -693,6 +705,7 @@ const Store = {
     }
     this.applyDetails(b);
     this.fillWishlistDetails(b);
+    this.fillNewCatalogDetails(b);
   },
   // 每筆資料各自比修改時間，新的贏
   merge(remote){
@@ -1176,7 +1189,7 @@ function imgUrl(p){
   const bundled = bundledBottle(p);
   if (bundled) return "./" + bundled.path;
   if (/^data:image\/(?:webp|png);base64,[a-z\d+/=]+$/i.test(p.bottleCutout || "")) return p.bottleCutout;
-  if (/^bottles\/[a-z\d-]+\.jpg$/.test(p.catalogImage || "")) return "./" + p.catalogImage;
+  if (/^bottles\/[a-z\d-]+\.(?:jpg|png)$/.test(p.catalogImage || "")) return "./" + p.catalogImage;
   const codexImage = globalThis.PerfumeCodex?.secureUrl(p.codexImage);
   if (codexImage) return codexImage;
   const id = fragranticaId(p.source);
@@ -2033,7 +2046,9 @@ const concentrationLabel = value => CONCENTRATION_LABELS[catalogConc(value)] || 
 
 function versionOptions(requested){
   const candidates = [...(Store.bundle?.perfumes || []), ...(Store.bundle?.variants || [])];
-  return candidates.filter(item => versionKey({...requested,conc:item.conc}) === versionKey(item));
+  const exact = candidates.filter(item => versionKey({...requested,conc:item.conc}) === versionKey(item));
+  const alias = newCatalogMatch(requested);
+  return alias && !exact.includes(alias) ? [...exact,alias] : exact;
 }
 
 async function readScento(path){
@@ -2107,7 +2122,7 @@ async function lookupPerfumeVersion(requested){
   const brand = catalogText(requested.brand);
   const conc = VERSION_CONCENTRATIONS[catalogConc(requested.conc)];
   if (!title || !brand || !conc) return null;
-  const local = versionOptions(requested).filter(item => versionKey(item) === key);
+  const local = versionOptions(requested).filter(item => versionKey(item) === key || item === newCatalogMatch(requested));
   if (local.length === 1) return local[0];
   if (local.length > 1) return null;
   if (versionCache.has(key)) return versionCache.get(key);
@@ -2150,7 +2165,7 @@ function applyPerfumeVersion(p,version){
 const CATALOG_BRAND_ALIASES = {
   "Hermès":["愛馬仕"], Chanel:["香奈兒"], Dior:["迪奧"], "Louis Vuitton":["LV","路易威登"],
   Montblanc:["萬寶龍"], Creed:["信仰","克里德"], Prada:["普拉達"], Burberry:["巴寶莉"], Diptyque:["蒂普提克"],
-  Amouage:["愛慕"]
+  Amouage:["愛慕"], "Etat Libre d’Orange":["ELDO","解放橘郡","解放橙郡","自由橘郡","自由橙郡"]
 };
 const searchText = value => String(value ?? "").normalize("NFKD").toLowerCase().replace(/[\p{M}'’]/gu,"")
   .replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -2188,7 +2203,8 @@ function matchesCatalog(query,...values){
   return searchText(query).split(" ").every(word => haystack.includes(word));
 }
 function catalogSearchFields(p){
-  return [p.name,p.brand,p.conc,...(p.aliases || []),...(CATALOG_BRAND_ALIASES[brandAlias(p.brand)] || [])];
+  const brand = remoteCatalogQuery(p.brand);
+  return [p.name,p.brand,brand,p.conc,...(p.aliases || []),...(CATALOG_BRAND_ALIASES[brandAlias(brand)] || [])];
 }
 function searchLocalCatalog(query){
   const unique = new Map(), sources = new Set();
@@ -2207,7 +2223,7 @@ function searchLocalCatalog(query){
   };
   matches.sort((a,b) => a.cost - b.cost || exact(b.p) - exact(a.p));
   for (const {p} of matches) {
-    const source = fragranticaId(p.source), key = versionKey(p);
+    const source = fragranticaId(p.source), key = versionKey(newCatalogMatch(p) || p);
     if ((source && sources.has(source)) || unique.has(key)) continue;
     unique.set(key,p);
     if (source) sources.add(source);
@@ -2221,6 +2237,19 @@ function searchLocalCatalog(query){
 function remoteCatalogQuery(query){
   const alias = Object.entries(CATALOG_BRAND_ALIASES).find(([,names]) => names.some(name => searchText(name) === searchText(query)));
   return alias ? alias[0] : query;
+}
+function newCatalogMatch(p,b=Store.bundle){
+  if (!p?.brand || !p.name) return null;
+  const brand = catalogText(remoteCatalogQuery(p.brand));
+  const normalizeName = value => searchText(value).replace(VERSION_SUFFIX, "").replace(/淡香精$/, "").trim();
+  const title = normalizeName(p.name);
+  const names = [title];
+  for (const prefix of [brand,searchText(p.brand)]) if (title.startsWith(prefix + " ")) names.push(title.slice(prefix.length + 1));
+  const explicit = searchText(p.conc);
+  const conc = explicit === "淡香精" ? "edp" : catalogConc(p.conc || searchText(p.name).match(VERSION_SUFFIX)?.[1]);
+  const entries = (b?.variants || []).filter(v => v.autoFillMissing && catalogText(v.brand) === brand &&
+    (!conc || catalogConc(v.conc) === conc) && [v.name,...v.aliases].some(n => names.includes(normalizeName(n))));
+  return entries.length === 1 ? entries[0] : null;
 }
 function remoteSearchPhrase(query){
   const request = catalogSearchRequest(query);

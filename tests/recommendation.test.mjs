@@ -59,7 +59,7 @@ const fixtures = (p, b=data) => vm.runInNewContext([
   'p => { Store.data.perfumes[p.id] = p; Store.applyDetails(b); return p; }'
 ].join('\n'), {b})(structuredClone(p));
 test('official notes migrate only known old text and preserve community metrics and wear IDs', () => {
-  for (const [id, source] of [['explorer','52002'],['terre','8282'],['smw','51692']]) {
+  for (const [id, source] of [['terre','8282'],['smw','51692']]) {
     const p = data.perfumes.find(item => item.id === id);
     const fix = data.officialNotes[source];
     assert.equal(p.notes,fix.text);
@@ -77,6 +77,13 @@ test('official notes migrate only known old text and preserve community metrics 
     assert.equal(fixtures(old,{...data,officialNotes:{[source]:{text:42}}}).notes,old.notes);
     assert.equal(fixtures({...old,del:true}).notes,old.notes);
   }
+});
+test('Explorer Extreme is the current seed, not the older Explorer edition', () => {
+  const p=data.perfumes.find(item=>item.id==='explorer');
+  assert.equal(p.name,'Explorer Extreme');
+  assert.equal(p.notes,data.officialNotes['106403'].text);
+  assert.notEqual(p.notes,data.officialNotes['52002'].text);
+  assert.equal(fixtures({...p,notes:'私人心得'}).notes,'私人心得');
 });
 test('bundled bottles have valid season and projection data after enrichment', () => {
   const keys = ['winter','spring','summer','fall','day','night'];
