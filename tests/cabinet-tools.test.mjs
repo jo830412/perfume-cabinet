@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 const enrichment = createRequire(import.meta.url)('../enrichment.js');
+const insights = createRequire(import.meta.url)('../insights.js');
 const html = readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source = html.split('<script>\n(() => {')[1].split('S.weather = lsGet("wx");')[0];
 const catalog = JSON.parse(readFileSync(new URL('../perfumes.json',import.meta.url),'utf8'));
@@ -17,16 +18,17 @@ function setup(){
     getDate(){return 10}
   }
   const nodes={},noop=()=>{},saved=new Map();
-  const $=s=>nodes[s]||=({hidden:true,style:{removeProperty:noop},classList:{add:noop,remove:noop,toggle:noop},
+  const $=s=>nodes[s]||=({hidden:true,setAttribute:noop,style:{removeProperty:noop},classList:{add:noop,remove:noop,toggle:noop},
     addEventListener:noop,querySelectorAll:()=>[],isConnected:true,insertAdjacentHTML(position,h){this.innerHTML=(this.innerHTML||"")+h;}});
   const env={Date:Clock,window:{addEventListener:noop,scrollTo:noop},location:{hash:""},
     localStorage:{getItem:k=>saved.get(k),setItem:(k,x)=>saved.set(k,x)},
     document:{addEventListener:noop,querySelector:$,querySelectorAll:()=>[],body:$("body")},
     Image:class{set src(url){if(url==="bad.png")this.onerror();else this.onload();}},
-    setTimeout:noop,clearTimeout:noop,PerfumeEnrichment:enrichment};
+    setTimeout:noop,clearTimeout:noop,PerfumeEnrichment:enrichment,CabinetInsights:insights};
   const app=vm.runInNewContext("(()=>{"+source+`
     return {S,Store,TODAY,LKEY,recommend,matchIndex,routeHours,routeSummary,rankRoute,validRoute,routeSpray,currentRoute,
-      learnedScore,inspectShelf,applyRepairs,wearContext,feedbackSheet,rankingSheet,healthSheet,renderToday,routeEditor,changeRoute,renderPrefs}
+      learnedScore,inspectShelf,applyRepairs,wearContext,feedbackSheet,rankingSheet,healthSheet,renderToday,routeEditor,changeRoute,renderPrefs,
+      auditIdentity,changeEnvironment,profile,sprayAdvice,purchaseResult,purchaseSheet,previewPurchase,pairingSheet,reportSheet,renderLog,renderShelf}
     })()`,env);
   app.Store.mergeBundle(structuredClone(catalog));
   app.Store.save(false);
@@ -225,4 +227,144 @@ test("edition supplements respect other concentrations, conflicting sources and 
   const item=store.data.perfumes.chosen;
   assert.equal(item.notes,"personal");assert.equal(item.longevity,4.5);assert.equal(item.strength,1);
   assert.equal(item.fragranticaRating,4.8);assert.match(item.source,/12192/);assert.equal(item.seasons.summer,100);
+});
+
+test("general environment is saved for today, resets rankings and yields to a planned route",()=>{
+  const a=setup(),{S,TODAY}=a;
+  S.ctx={...ctx,occ:"casual",temp:34};
+  S.perfumes=[{id:"t",name:"濃香",brand:"測試",strength:5,families:["oud"]}];
+  const score=()=>a.recommend(TODAY,S.ctx)[0].parts;
+  const baseline=score();
+  S.offset=4;
+  a.changeEnvironment("enclosed");
+  assert.equal(S.offset,0);
+  assert.equal(a.wearContext(S.ctx).env,"enclosed");
+  assert.match(a.$("#v-today").innerHTML,/value="enclosed" selected/);
+  assert.match(a.$("#v-today").innerHTML,/疊噴推薦/);
+  assert.match(a.$("#v-today").innerHTML,/建議噴 1 下/);
+  assert.ok([...a.saved.values()].some(x=>x.includes('"env":"enclosed"')));
+  assert.equal(score()["高溫與厚重度"],baseline["高溫與厚重度"]*.15);
+  assert.equal(score()["近距離擴散"],-2.2);
+  a.changeEnvironment("bad");assert.equal(S.ctx.env,"enclosed");
+  a.changeEnvironment("car");assert.equal(a.sprayAdvice(S.perfumes[0],S.ctx).range,"1");
+  a.rankingSheet();assert.match(a.$("#sheet-body").innerHTML,/車內/);
+  const outdoor={end:15,stops:[stop(13)]};
+  assert.equal(a.recommend(TODAY,{...S.ctx,plan:outdoor})[0].parts["近距離擴散"],undefined);
+  assert.equal(a.routeSpray({},[{env:"enclosed",temp:23}]).range,"1");
+  a.changeEnvironment("");assert.equal(S.ctx.env,undefined);assert.deepEqual(score(),baseline);
+});
+const bottle=(id,k,extra={})=>({id,brand:"Sample",name:id,conc:"EDP",accords:[[k,100]],families:[k],...extra});
+test("purchase scoring accounts for owned editions, gaps, weighted similarity and personal ratings",()=>{
+  const a=setup();
+  const p=bottle("trial","tea",{own:"tried",rating:5});
+  const q=bottle("q","woody");
+  const rate=(item,collection=[q,p],wears=[])=>insights.purchase(item,collection,wears,a.auditIdentity);
+  const yes=rate(p);
+  assert.equal(yes.score,100);assert.equal(yes.verdict,"值得購入");
+  assert.deepEqual(yes.additions,["tea"]);assert.ok(yes.missing.includes("綠葉與茶"));
+  assert.equal(rate({...p,rating:1}).verdict,"不建議購入");
+  assert.equal(rate({...p,rating:3}).verdict,"建議試香");
+  assert.equal(rate({...p,accords:[],families:[]}).score,null);
+  assert.equal(rate({...p,accords:[]}).verdict,"建議試香");
+  assert.equal(rate(p,[p,{...q,remaining:"empty"}]).total,0);
+  assert.equal(rate(p,[{...p,own:"",id:"d"}]).score,0);
+  assert.equal(rate(p,[{...p,own:"",id:"d",conc:"EDT"}]).duplicate,undefined);
+  assert.equal(rate(p,[bottle("same","tea")]).verdict,"不建議購入");
+  assert.equal(rate(p,[bottle("same","tea")]).near[0].sim,1);
+  const facts=[{perfumeId:q.id,date:"2026-02-01",feedback:{fit:5,again:"yes"}}];
+  const near={...p,rating:null,accords:[["woody",100],["tea",100]]};
+  assert.ok(rate(near,[q],facts).score>rate(near,[q]).score);
+  assert.equal(rate(near,[q],facts).score,rate(near,[q],[...facts,...facts]).score);
+  assert.equal(rate(near,[q],facts).parts[1],10);
+  a.S.perfumes=[p,q];a.S.wearList=facts;
+  const before=JSON.stringify(a.S.perfumes);
+  a.purchaseSheet(p.id);assert.match(a.$("#sheet-body").innerHTML,/100 \/ 100/);
+  assert.match(a.$("#sheet-body").innerHTML,/補足香調/);
+  assert.equal(JSON.stringify(a.S.perfumes),before);
+  a.S.learning=false;
+  assert.match(a.purchaseResult(near),/個人化學習已關閉/);
+  assert.match(a.purchaseResult({...p,name:"<script>"}),/&lt;script&gt;/);
+  assert.doesNotMatch(a.purchaseResult({...p,name:"<script>"}),/<script>/);
+});
+test("layering uses distinct active bottles, lower doses in close quarters and paper for risky combinations",()=>{
+  const a=setup();
+  const one=bottle("one","citrus",{strength:2,accords:[["citrus",100],["green",80]]});
+  const two=bottle("two","woody",{strength:3,accords:[["woody",100],["green",70]]});
+  const copy={...two,id:"dup"},empty=bottle("empty","rose",{remaining:"empty"}),wish=bottle("wish","rose",{own:"wish"});
+  const options=[one,two,copy,empty,wish,{id:"no",name:"no"}];
+  const run=(hours,list=options,first="",second="")=>insights.layerPairs(
+    list.map(p=>({p,score:2})),hours,a.auditIdentity,a.profile,null,first,second);
+  const mild=[{occ:"casual",env:"outdoor",temp:24}];
+  const result=run(mild);
+  assert.equal(result.candidates.length,3);
+  assert.equal(run(mild,[copy,two]).pairs.length,0);
+  assert.equal(result.pairs.length,1);assert.equal(result.pairs[0].a.p.id,"two");
+  assert.equal(result.pairs[0].extra,true);assert.equal(result.pairs[0].bridge,"green");
+  assert.equal(run([{occ:"office"}]).pairs[0].extra,false);
+  assert.equal(run([{temp:35}]).pairs[0].extra,false);
+  assert.equal(run([{temp:35,guessed:true}]).pairs[0].extra,true);
+  assert.equal(run([{wet:true}]).pairs[0].extra,false);
+  const pair=run([...mild,{env:"car"}],options,"one","dup").pairs[0];
+  assert.equal(pair.a.p.id,"dup");assert.equal(pair.tight,true);
+  assert.equal(run(mild,[bottle("x","oud",{strength:5}),bottle("y","amber",{strength:5})]).pairs[0].risk,"高");
+  a.S.perfumes=options;a.S.ctx={...ctx,env:"enclosed"};
+  a.pairingSheet("one","two");
+  const page=a.$("#sheet-body").innerHTML;
+  assert.match(page,/試香紙/);assert.match(page,/先噴 1 下/);assert.match(page,/再噴 1 下/);
+  assert.doesNotMatch(page,/value="wish"|value="empty"/);
+  a.S.perfumes=[one];a.pairingSheet();assert.match(a.$("#sheet-body").innerHTML,/需要兩支/);
+});
+test("annual and monthly rankings count dates, separate feedback and handle missing weather, deleted entries and ties",()=>{
+  const a=setup(),one=bottle("p","mint"),two=bottle("q","tea");
+  const w=(date,perfumeId="p",extra={})=>({date,perfumeId,temp:18,occ:"office",...extra});
+  const list=[w("2025-04-05"),w("2026-01-01","p",{feedback:{fit:4,again:"yes",last:"short"}}),
+    w("2026-01-01","p",{feedback:{fit:2,power:"strong"}}),w("2026-01-02","p",{temp:17}),
+    w("2026-02-01","q",{temp:30}),w("2026-02-02","q",{temp:25}),w("2026-02-03","q",{guessed:true,occ:"date"}),
+    w("2026-02-04","gone"),w("2026-02-05","p",{del:true}),w("2026-02-06","q",{temp:null,occ:"date"}),
+    w("2026-09-09"),w("2026-02-31"),w("bad")];
+  const calc=m=>insights.annual(list,[one,two],"2026",m,a.TODAY,{office:"上班",date:"約會"},x=>x);
+  const z=calc(0);
+  assert.deepEqual(z.years,["2026","2025"]);assert.equal(z.rows,8);assert.equal(z.days,7);
+  assert.equal(z.top[0].key,"q");assert.equal(z.top[1].days,2);assert.equal(z.missing,1);
+  assert.equal(z.families[0].key,"tea");assert.equal(z.brands[0].days,6);
+  assert.equal(z.temps.length,4);assert.equal(z.skipped,2);assert.equal(z.occ[0].winners.length,2);
+  assert.equal(z.reviews,2);assert.equal(z.fit,3);assert.equal(z.answers.power.strong,1);
+  assert.equal(z.answers.again.yes,1);assert.equal(z.answers.last.short,1);
+  assert.equal(z.trend.up.key,"tea");assert.equal(z.trend.down.key,"mint");
+  assert.equal(calc(1).top[0].key,"p");assert.equal(calc(1).trend,null);
+  assert.equal(calc(1).months[1],5);assert.equal(calc(3).rows,0);
+  a.S.perfumes=[one,two];a.S.wearList=list;
+  a.reportSheet("2026");const report=a.$("#sheet-body").innerHTML;
+  assert.match(report,/最常用的主調/);assert.match(report,/各場合最常用/);assert.match(report,/3.0 \/ 5/);
+  a.reportSheet("2026",3);assert.match(a.$("#sheet-body").innerHTML,/還沒有用香紀錄/);
+  a.reportSheet("2025");assert.match(a.$("#sheet-body").innerHTML,/2025 年全年 · 1 天/);
+});
+test("default cabinet renders all three read-only tools without changing the collection or history",()=>{
+  const a=setup(),snapshot=JSON.stringify(a.Store.data);
+  a.S.ctx={...ctx,plan};a.S.weather=weather(a.TODAY);
+  a.pairingSheet();assert.match(a.$("#sheet-body").innerHTML,/剩餘 11 小時/);
+  assert.match(a.$("#sheet-body").innerHTML,/第一組/);
+  a.purchaseSheet();assert.match(a.$("#sheet-body").innerHTML,/收藏還缺/);
+  a.reportSheet();assert.match(a.$("#sheet-body").innerHTML,/年度報告/);
+  a.renderLog();assert.match(a.$("#v-log").innerHTML,/年度報告/);
+  a.renderShelf();assert.match(a.$("#v-shelf").innerHTML,/購買分析/);
+  assert.equal(JSON.stringify(a.Store.data),snapshot);
+});
+
+
+test("analysis before saving recognizes an alias, handles text-only notes and never reuses a changed edition",()=>{
+  const a=setup(),snapshot=JSON.stringify(a.Store.data);
+  for (const pos of ["top","heart","base","overall"]) a.$("#f-note-"+pos).value="";
+  const selected=a.S.perfumes.find(p=>p.brand==="Tom Ford"&&p.name==="Oud Wood");
+  assert.ok(selected);
+  const duplicate=a.previewPurchase({...selected,brand:"TF"},{brand:"TF",name:selected.name,conc:"EDP"},new Set());
+  assert.match(duplicate,/已有同款/);
+  assert.match(a.previewPurchase(selected,{...selected,conc:"Parfum"},new Set()),/濃度已更改/);
+  const fresh={name:"Test citrus",brand:"Example",conc:"EDP"};
+  assert.match(a.previewPurchase({},fresh,new Set()),/暫不評分/);
+  a.$("#f-note-top").value="薄荷、柑橘";
+  const partial=a.previewPurchase({},fresh,new Set());
+  assert.match(partial,/薄荷/);assert.match(partial,/建議試香/);
+  assert.doesNotMatch(partial,/暫不評分/);
+  assert.equal(JSON.stringify(a.Store.data),snapshot);
 });

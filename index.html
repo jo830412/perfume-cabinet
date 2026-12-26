@@ -452,6 +452,39 @@ html,body{margin:0}
 @media(max-width:365px){.shelf-toolbar .btn{padding-inline:9px}.shelf-actions{gap:5px}.stop{grid-template-columns:1fr 1.25fr 1.15fr 25px}#route-form .stop select{padding-inline:1px}.today-tools{padding-inline:6px}.today-tools .text-btn{font-size:13px}}
 
 
+
+/* 購買分析、疊噴與年度報告 */
+.insight-select{font-size:16px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:7px 9px;min-height:44px}
+.period-picker .insight-select{margin-inline-start:auto;color:var(--accent);width:7.1em}
+@media(max-width:405px){.period-picker>span:first-child{display:none}.period-picker .chip{padding-inline:10px}}
+@media(max-width:340px){.period-picker .chip{padding-inline:6px}.period-picker{column-gap:4px}}
+.today-tools{flex-wrap:wrap}
+.shelf-query{display:flex;align-items:center;gap:10px;min-width:0}
+.shelf-query .text-btn{flex:none}
+.insight-stack,.insight-box,.insight-selects{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere;min-width:0}
+.insight-box,.insight-verdict{padding:14px;background:var(--bg);border-radius:14px}
+.insight-box>.measure{padding:0}
+.insight-box>.disclosure{background:transparent}
+.insight-verdict{background:var(--accent-soft)}
+.insight-verdict .measure{color:var(--accent);font-size:17px;padding-top:0}
+.insight-verdict strong{font-size:21px}
+.insight-box .measure>b{flex:none}
+.insight-track{height:5px;background:var(--line);border-radius:5px;overflow:hidden}
+.insight-track i,.report-months i{display:block;background:var(--accent);border-radius:4px}
+.small-bottle{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:center}
+.insight-selects{grid-template-columns:repeat(2,minmax(0,1fr))}
+.insight-selects .field,.insight-selects select,.sheet-inner>.field,.sheet-inner>.field select{min-width:0;max-width:100%}
+.insight-selects .field,.sheet-inner>.field{grid-template-columns:minmax(0,1fr)}
+.insight-selects select,.sheet-inner>.field select{font-size:16px;text-overflow:ellipsis}
+.risk-低{color:var(--accent)}.risk-中{color:var(--amber)}.risk-高{color:var(--danger)}
+.report-line{display:grid;grid-template-columns:minmax(85px,30%) minmax(0,1fr);gap:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
+.report-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.report-months button{display:flex;flex-direction:column;gap:2px;justify-content:flex-end;align-items:center;font-size:13px;padding:5px 0;border:1px solid transparent;border-radius:9px;min-height:60px;background:var(--surface)}
+.report-months button:disabled{opacity:.45}
+.report-months i{width:40%}
+.report-months button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+@media(min-width:540px){.report-months{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}}
+
 </style>
 </head>
 <body>
@@ -485,6 +518,7 @@ html,body{margin:0}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="./enrichment.js?v=__APP_VERSION__"></script>
+<script src="./insights.js?v=__APP_VERSION__"></script>
 <script src="./codex-search.js"></script>
 <script>
 (() => {
@@ -1312,6 +1346,8 @@ function scentPreference(p){
 }
 // 建議給在記錄前參考。擴散度缺值時用保守的起始量。
 function sprayAdvice(p, ctx){
+  if (ctx.env==="enclosed" || ctx.env==="car") return {range:"1",reason:SETTINGS[ctx.env]+"距離近，先從 1 下試起"};
+  if (ctx.env==="indoor") return {range:"1–2",reason:"冷氣房裡擴散較集中，先噴 1 下"};
   const strength = p.strength;
   if (!Number.isFinite(strength) || strength < 1 || strength > 5) {
     return {range:"1–2", reason:"擴散度未評估，先從 1 下試起"};
@@ -1377,7 +1413,7 @@ function learnedScore(p,ctx,wears){
   return total/weight;
 }
 
-const SETTINGS = {outdoor:"戶外",indoor:"冷氣房",car:"車內",mixed:"室內外"};
+const SETTINGS = {outdoor:"戶外",indoor:"冷氣房",car:"車內",enclosed:"密閉空間",mixed:"室內外"};
 const hourLabel = h => String(h).padStart(2,"0")+":00";
 function validRoute(plan){
   return Number.isInteger(plan?.end) && plan.end <= 24 && Array.isArray(plan.stops) &&
@@ -1418,6 +1454,7 @@ function routeSummary(hours){
   return {occ,temp,wet:hours.some(h=>h.wet),guessed:temps.length!==hours.length,range};
 }
 function routeSpray(p,hours){
+  if (hours.some(h=>h.env==="enclosed")) return {range:"1",reason:"行程有密閉空間，先少量噴 1 下，離開後再評估補香"};
   const nearby = hours.some(h=>["car","indoor"].includes(h.env) || ["office","date"].includes(h.occ));
   const hot = hours.reduce((a,b)=>a.temp>=b.temp?a:b);
   const advice = nearby ? {range:"1–2",reason:"行程有近距離接觸，先少量試噴"} : sprayAdvice(p,hot);
@@ -1466,7 +1503,7 @@ function recommend(today, ctx){
   return S.perfumes.filter(availableToWear).map(p => {
     const why = [], parts = {};
     const add = (k,v)=>{ parts[k] = (parts[k] || 0) + v; };
-    const exposure = ctx.env==="indoor" ? .25 : ctx.env==="car" ? .4 : ctx.env==="mixed" ? .7 : 1;
+    const exposure = ctx.env==="enclosed" ? .15 : ctx.env==="indoor" ? .25 : ctx.env==="car" ? .4 : ctx.env==="mixed" ? .7 : 1;
     const st = num(p.strength, 3);
     const sea = p.seasons;
     if (sea) {
@@ -1509,7 +1546,11 @@ function recommend(today, ctx){
     const occasions = activeOccasions(p);
     add(!occasions.length ? "未設定場合" : "場合適合度",!occasions.length ? 1 : occasions.includes(ctx.occ) ? 2.5 : -1);
     if (ctx.occ === "office" && st >= 4.5) add("上班擴散過強",-1.5);
-    if (ctx.env === "car" || ctx.env === "indoor") add("近距離擴散",(3-st)*(ctx.env==="car" ? .85 : .45));
+    if (["car","indoor","enclosed"].includes(ctx.env)) {
+      const near=(3-st)*(ctx.env==="enclosed" ? 1.1 : ctx.env==="car" ? .85 : .45);
+      add("近距離擴散",near);
+      if (near>.3) why.push([near,SETTINGS[ctx.env]+"近距離，擴散較柔和"]);
+    }
     if (["date","night","formal"].includes(ctx.occ) && num(p.longevity,3) >= 4) {
       add("場合留香",.6); why.push([.6, "留香較久，適合時間較長的場合"]);
     }
@@ -1822,10 +1863,19 @@ function renderPeriodPicker(ctx){
   if (ctx.src === "apple") notice = "採用 iPhone 捷徑帶入的天氣。";
   else if (!reading || !Number.isFinite(reading.temp)) notice = "尚未取得時段預報，暫沿用上方氣溫。";
   else if (reading.fallback) notice = "這個時段已過或沒有預報，天氣暫用目前體感。";
-  return `<div class="period-picker" role="group" aria-label="選香時段">
+  return `<div class="period-picker" role="group" aria-label="選香時段與環境">
     <span class="small muted" aria-hidden="true">選香時段</span>${chips}
+    <select class="insight-select" id="today-env" aria-label="選香環境">
+      <option value="">一般環境</option>
+      ${Object.entries(SETTINGS).map(([env,label])=>`<option value="${env}" ${ctx.env===env?"selected":""}>${label}</option>`).join("")}
+    </select>
     <p class="small muted" ${notice ? '' : 'hidden'}>${notice}</p>
   </div>`;
+}
+function changeEnvironment(env){
+  if (env && !Object.hasOwn(SETTINGS,env)) return;
+  if (env) S.ctx.env=env; else delete S.ctx.env;
+  saveCtx();resetRecommendationChoices();renderToday();
 }
 function renderToday(){
   const el = $("#v-today"), c = {...S.ctx,occ:S.ctx.intent?.occ || S.ctx.occ};
@@ -1916,7 +1966,9 @@ function renderShelf(){
   const counts = {active:owned.filter(p => p.remaining !== "empty").length, empty:owned.filter(p => p.remaining === "empty").length,
     all:owned.length, wish:S.perfumes.filter(p => p.own === "wish").length, tried:S.perfumes.filter(p => p.own === "tried").length};
   $("#v-shelf").innerHTML = `<div class="shelf-tools">
-    <input class="search" id="shelf-q" type="search" value="${esc(S.q)}" aria-label="搜尋香水">
+    <div class="shelf-query">
+      <input class="search" id="shelf-q" type="search" value="${esc(S.q)}" aria-label="搜尋香水">
+      <button type="button" class="text-btn" data-act="purchase">購買分析</button></div>
     <div class="toolbar shelf-toolbar">
       ${famUsed.length ? `<button type="button" class="btn ghost fam-toggle${S.fam ? " is-active" : ""}" data-act="fam-toggle" aria-expanded="${!!S.famOpen}">${S.fam ? "香調：" + esc(FAM[S.fam] || S.fam) : "香調"}</button>` : ""}
       <div class="shelf-actions">
@@ -2068,6 +2120,7 @@ function renderLog(){
   el.innerHTML = `<div class="card log-overview">
       <div class="cal-head"><button data-act="month" data-v="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="month" data-v="1" aria-label="下個月" ${S.calMonth >= current ? "disabled" : ""}>›</button></div>
       <div class="log-actions">
+        <button type="button" class="chip" data-act="report">年度報告</button>
         ${S.calMonth !== current ? '<button type="button" class="chip" data-act="month" data-v="current">回本月</button>' : ""}
         ${canBackfill ? '<button type="button" class="chip" data-act="log-backfill">補記香水</button>' : ""}
       </div>
@@ -2159,7 +2212,7 @@ function renderPrefs(){
     <h2>個人化選香</h2>
     <div class="card">
       <label class="feedback-toggle"><input type="checkbox" id="learn" ${S.learning?"checked":""}> 用我的回饋調整推薦</label>
-      <div class="small muted">已回饋 ${S.wearList.filter(w=>w.feedback).length} 筆。關閉後這台裝置會保留紀錄，暫停加減分。回饋會隨使用紀錄一同備份。</div>
+      <div class="small muted">已回饋 ${S.wearList.filter(w=>w.feedback).length} 筆。關閉後這台裝置會保留紀錄，暫停將回饋用於選香和購買分析。回饋會隨使用紀錄一同備份。</div>
     </div>
     <h2>Codex 自動查香水</h2>
     <div class="card">
@@ -2385,6 +2438,7 @@ function detailSheet(id){
         ${p.own === "tried" ? `<button class="btn ghost danger" data-act="del" data-id="${esc(id)}">刪除試香</button>` : ""}
       </div>
       ${stars}
+      <button type="button" class="btn ghost wide" data-act="purchase" data-id="${esc(id)}">購買分析</button>
       ${similarOwned(p)}`;
   openSheet(`<div class="pick-top" style="--c:${famColor(p)}">
       <div style="min-width:0">
@@ -3041,6 +3095,8 @@ function editSheet(id,draft=null){
         `<button type="button" class="chip" data-act="fown" data-v="${k}" aria-pressed="${(p.own || "") === k}">${label}</button>`).join("")}</div></div>
       <div class="field" id="f-tried-field"${p.own === "tried" ? "" : " hidden"}><label for="f-tried">試香日期</label>
         <input type="date" id="f-tried" value="${esc(p.triedOn || TODAY)}"></div>
+      ${id?"":`<button type="button" class="btn ghost wide" id="preview-buy" aria-expanded="false" aria-controls="preview-result">購買分析</button>
+        <div id="preview-result" role="status" hidden></div>`}
       <p class="version-status" id="version-status" role="status" hidden></p>
       <details class="disclosure form-options">
         <summary>香調與 Fragrantica</summary>
@@ -3086,6 +3142,24 @@ function editSheet(id,draft=null){
   let pending = null;
   const formIsOpen = () => form.isConnected && !$("#sheet").hidden;
   const editedFields = new Set();
+  const preview=$("#preview-result"), previewButton=$("#preview-buy");
+  function resetPreview(){
+    if (!preview || preview.hidden) return;
+    preview.hidden=true;preview.innerHTML="";
+    previewButton.textContent="購買分析";previewButton.setAttribute("aria-expanded","false");
+  }
+  if (!id && previewButton) {
+    previewButton.onclick=()=>{
+      if (!preview.hidden) {resetPreview();return}
+      if (!globalThis.CabinetInsights) {toast("分析工具載入失敗，請重新整理");return}
+      preview.innerHTML=previewPurchase(p,identity(),editedFields);
+      preview.hidden=false;previewButton.textContent="收起購買分析";
+      previewButton.setAttribute("aria-expanded","true");
+      previewButton.scrollIntoView({block:"start"});
+    };
+    form.addEventListener("input",resetPreview);
+    form.addEventListener("change",resetPreview);
+  }
   form.querySelector("#suggest-occ")?.addEventListener("click",e => {
     for (const chip of form.querySelectorAll("#f-occ [data-v]"))
       chip.setAttribute("aria-pressed",String(availableSuggestion.includes(chip.dataset.v)));
@@ -3094,6 +3168,7 @@ function editSheet(id,draft=null){
   });
   let codexResolved = !!draft?.codexResolved;
   const acceptDraft = (profile,explicit,fromCodex=false) => {
+    resetPreview();
     if (p.conc && versionKey(profile) !== originalKey) {
       if (explicit) editSheet(null,{...profile,memo:$("#f-memo").value,
         own:document.querySelector("#f-own .chip[aria-pressed='true']")?.dataset.v || "",
@@ -3208,6 +3283,7 @@ function editSheet(id,draft=null){
   });
   form.addEventListener("click", e => {
     const group = e.target.closest("#f-fam, #f-sea, #f-occ");
+    if (group?.id==="f-fam") resetPreview();
     if (group && e.target.closest("button")) editedFields.add(group.id);
   });
   form.addEventListener("change", e => {
@@ -3480,7 +3556,7 @@ function editDaySheet(date, wearId = null){
 /* ---------- 個人回饋、行程及推薦明細 ---------- */
 function wearContext(ctx){
   const hours = currentRoute(ctx);
-  if (!hours.length) return {occ:ctx.intent?.occ || ctx.occ,temp:ctx.temp,wet:!!ctx.wet,guessed:!!ctx.guessed};
+  if (!hours.length) return {occ:ctx.intent?.occ || ctx.occ,...(Object.hasOwn(SETTINGS,ctx.env)?{env:ctx.env}:{}),temp:ctx.temp,wet:!!ctx.wet,guessed:!!ctx.guessed};
   const {occ,temp,wet,guessed}=routeSummary(hours);
   const temps=hours.map(h=>h.temp);
   return {occ,temp,wet,guessed,planned:true,lowFeels:Math.min(...temps),highFeels:Math.max(...temps)};
@@ -3497,9 +3573,9 @@ function feedbackButton(w,history=false){
 function feedbackSheet(id,origin){
   const w=S.wearList.find(item=>item.id===id);
   if (!w || !byId(w.perfumeId)) return;
-  const context = [wearDateLabel(w.date),w.time,w.planned?"行程平均":"",OCC[w.occ],Number.isFinite(w.temp) ? (w.guessed?"約 ":"")+w.temp+"°C" : "",w.wet?"雨濕":""];
+  const context = [wearDateLabel(w.date),w.time,w.planned?"行程平均":"",OCC[w.occ],SETTINGS[w.env],Number.isFinite(w.temp) ? (w.guessed?"約 ":"")+w.temp+"°C" : "",w.wet?"雨濕":""];
   const note = !w.occ && (!Number.isFinite(w.temp) || w.guessed) ? "這筆缺少使用情境，回饋只作紀錄。" :
-    S.learning ? "選一項就能儲存。回饋只微調這支在相似情境的排名。" : "個人化已關閉，只儲存這筆回饋。";
+    S.learning ? "選一項就能儲存。回饋會微調相似情境的排名，也會用於購買分析。" : "個人化已關閉，只儲存這筆回饋。";
   openSheet(`<h3>這次用起來如何？</h3>
     <div><b>${esc(byId(w.perfumeId).name)}</b><div class="small muted">${esc(context.filter(Boolean).join(" · "))}</div></div>
     <form id="feedback-form" class="perfume-form">
@@ -3645,13 +3721,14 @@ function todayTools(hours,recs,main){
   const row=recs.find(x=>x.p.id===main.p.id);
   return `<div class="today-tools">
     <button class="text-btn" data-act="route">${hours.length?"調整行程":"行程選香"}</button>
+    <button class="text-btn" data-act="pairing">疊噴推薦</button>
     ${recs.length?`<button class="text-btn" data-act="ranking">推薦明細${row ? " · "+matchIndex(row.score)+" 分":""}</button>`:""}</div>`;
 }
 function rankingSheet(){
   const hours=currentRoute(S.ctx), rows=recommend(TODAY,S.ctx);
   const current=wearsOn(TODAY).at(-1)?.perfumeId || recommendationOrder(rows)[0]?.p.id;
   const label=hours.length?`依剩餘 ${hours.length} 個時段平均，另計長行程留香。`:
-    `${OCC[S.ctx.intent?.occ || S.ctx.occ]} · ${S.ctx.guessed?"估算 ":""}${S.ctx.temp}°C${S.ctx.wet?" · 雨濕":""}`;
+    `${OCC[S.ctx.intent?.occ || S.ctx.occ]} · ${SETTINGS[S.ctx.env]||"一般環境"} · ${S.ctx.guessed?"估算 ":""}${S.ctx.temp}°C${S.ctx.wet?" · 雨濕":""}`;
   openSheet(`<h3>推薦明細</h3>
     <div><b>${esc(label)}</b><div class="small muted">共 ${rows.length} 支現有香水，依原始總分排列。點開看各項加減分。</div></div>
     <details class="disclosure help-score"><summary>適合度怎麼看？</summary>
@@ -3691,6 +3768,157 @@ function auditIdentity(p){
   const match=!conflict && allowed.length===1 && (conc || (id && id===fragranticaId(allowed[0].source))) ? allowed[0] : null;
   return {conflict,match,id,key:versionKey(alias || normalized),conc};
 }
+
+/* 購買、疊噴、回顧都只讀取目前裝置的資料。 */
+const noteKeys = notes=>globalThis.PerfumeEnrichment?.noteFamilies?.(notes||"")||[];
+const scentText = keys=>keys.map(k=>esc(accName(k))).join("、");
+const shortName = p=>esc([p.name,p.conc].filter(Boolean).join(" · "));
+const shortBottle = (p,caption)=>`<div class="small-bottle">${photo(p,"ph-sm")}<div>
+  <div class="small muted">${esc([p.brand,p.conc].filter(Boolean).join(" · "))}</div>
+  <b>${esc(p.name)}</b>${caption?`<div class="small">${caption}</div>`:""}</div></div>`;
+const insightBox = (heading,body)=>`<section class="insight-box"><b>${heading}</b>${body}</section>`;
+const insightNote = body=>`<div class="small muted">${body}</div>`;
+const insightBar = (name,value,ratio)=>`<div><div class="measure"><span>${name}</span><b>${value}</b></div>
+  <div class="insight-track" aria-hidden="true"><i style="width:${Math.round(ratio*100)}%"></i></div></div>`;
+function cabinetGaps(missing,compared,total){
+  const summary=!total?"還沒有可比較的持有香水。":!compared?"先補上收藏的香調，就能看出哪些類型比較少。":
+    missing.length?`現有香水的前三大主調還沒有${esc(missing.join("、"))}。`:"目前涵蓋全部 11 類常見香調。";
+  return insightBox("收藏還缺哪些香調？",`<div>${summary}</div>`+
+    insightNote(`依 ${compared}／${total} 支現有香水的主要香調歸類，已用完的香水不列入比較。`));
+}
+function purchaseResult(p){
+  const x=CabinetInsights.purchase(p,S.perfumes,S.learning?S.wearList:[],auditIdentity,noteKeys);
+  const refs=x.close?.slice(0,2).map(e=>`${esc(e.p.name)}（${e.value>0?"偏喜歡":"評價偏低"}）`).join("、");
+  const fit=[x.feedback!=null?"這支的個人評價已計入。":"",refs?"參考 "+refs+"。":"",x.feedback==null&&!refs?"沒有足夠的相近評價，偏好採中間值。":""].join("");
+  const top=x.near.slice(0,3).map(r=>insightBar(shortName(r.p),
+    (r.weighted&&x.weighted?"":"約 ")+Math.round(r.sim*100)+"%",r.sim)).join("");
+  const parts=x.parts?["個人喜好","與收藏的差異","補足香調"].map((k,i)=>{
+    const max=[50,35,15][i];
+    return insightBar(k,`${x.parts[i]} / ${max}`,x.parts[i]/max);
+  }).join(""):"";
+  return `<div class="insight-stack">
+    ${shortBottle(p,scentText(x.top))}
+    <div class="insight-verdict"><div class="measure"><b>${x.verdict}</b><strong>${x.score==null?"暫不評分":x.score+" / 100"}</strong></div>${x.reason}</div>
+    ${x.parts?insightBox("購買指數怎麼算？",parts+insightNote(fit)+
+      insightNote(`參考你的個人星等${S.learning?"、適合度與再噴意願":"，個人化學習已關閉"}。預設 3 星視為中性，不計價格。`)):""}
+    ${top?insightBox("與收藏的香調相似度",top+
+      insightNote("比較主要香調的相對比例。標示「約」代表有一方只提供香調分類或文字。")+
+      (x.additions.length?`<div>可補足的主調有<b>${scentText(x.additions)}</b>。</div>`:"<div>主要香調都能在收藏中找到。</div>")):""}
+    ${cabinetGaps(x.missing,x.covered,x.total)}
+  </div>`;
+}
+function purchaseSheet(id){
+  const list=S.perfumes.filter(p=>p.own==="wish"||p.own==="tried").sort(comparePerfumes);
+  const item=list.find(p=>p.id===id);
+  const held=S.perfumes.filter(availableToWear);
+  const profiles=held.map(p=>CabinetInsights.scent(p,noteKeys)).filter(x=>x.keys.length);
+  openSheet(`<h3>購買分析</h3>
+    <button type="button" class="btn primary" data-act="purchase-new">搜尋新香水，先分析再決定</button>
+    ${insightNote("在新增頁選好香水後，按「購買分析」就能先看結果。按儲存才會加入清單。")}
+    ${list.length?`<label class="field"><span>想買或試香過的香水</span>
+      <select id="purchase-select"><option value="">選一支來分析</option>${list.map(p=>
+        `<option value="${esc(p.id)}" ${p===item?"selected":""}>${p.own==="wish"?"想買":"試香"} · ${shortName(p)}</option>`).join("")}</select></label>`:""}
+    ${item?`${purchaseResult(item)}<button class="btn ghost" data-act="open" data-id="${esc(item.id)}">查看香水詳情</button>`:cabinetGaps(CabinetInsights.gaps(profiles),profiles.length,held.length)}`);
+  if (list.length) $("#purchase-select").onchange=e=>purchaseSheet(e.target.value);
+}
+function previewPurchase(p,fields,edited){
+  if (!fields.name || !fields.brand) return insightNote("請先選一支搜尋結果，或填好品牌和名稱。");
+  const same=versionKey(p)===versionKey(fields);
+  if (p.name && !same && !edited.has("f-fam")) return insightNote("品名或濃度已更改，請重新選取搜尋結果或確認香調分類。");
+  const picked=[...document.querySelectorAll("#f-fam .chip[aria-pressed='true']")].map(b=>b.dataset.v);
+  const notes=NOTE_FIELDS.map(([k])=>$("#f-note-"+k).value.trim()).filter(Boolean).join("、");
+  const draft={...fields,accords:same&&!edited.has("f-fam")?p.accords:[],
+    families:same&&!edited.has("f-fam")&&p.families?.length?p.families:picked,notes};
+  const known=matchingBottle(draft);
+  if (known?.own || known?.remaining==="empty") {
+    draft.rating=known.rating;draft.id=known.id;
+  }
+  return purchaseResult(draft);
+}
+function pairingCard(pair,i){
+  const {a,b,risks,risk,bridge,accent,extra,tight}=pair;
+  const paper=tight||risk==="高";
+  const place=paper?["第一張試香紙","第二張試香紙"]:["胸前","手腕外側"];
+  const first=a.keys[0],second=accent===first?b.keys[0]:accent;
+  const mood=first===second?`主調都是${scentText([first])}，疊起來會更集中。`:
+    `以${scentText([first])}打底，帶出${scentText([second])}。`;
+  const why=bridge?`兩支都有${scentText([bridge])}，香氣較容易銜接。`:"兩支主調不同，先試聞兩者的平衡。";
+  return `<article class="insight-box">
+    <div class="measure"><b>${i===0?"第一組":i===1?"第二組":"第三組"} · ${paper?"試紙":"試噴"} 1 ∶ ${extra?2:1}</b><span class="risk-${risk}">衝突風險${risk}</span></div>
+    ${shortBottle(a.p,`先噴 1 下 · ${place[0]}`)}
+    ${shortBottle(b.p,`再噴 ${extra?2:1} 下 · ${extra?"左右手腕各 1 下":place[1]}`)}
+    <div>${mood}${why}</div>
+    ${insightNote([risks.length?risks.join("，")+"。":"",paper?
+      (tight?"有車內或密閉行程，":"")+"先把兩張試香紙靠近聞，今天上身選一支即可。":"分開噴，等 10 分鐘再決定要不要調整。"].join(""))}
+  </article>`;
+}
+function pairingSheet(first="",second=""){
+  const route=currentRoute(S.ctx), current={...S.ctx,occ:S.ctx.intent?.occ||S.ctx.occ};
+  const rows=recommend(TODAY,S.ctx), hours=route.length?route:[current];
+  const {candidates,pairs}=CabinetInsights.layerPairs(rows,hours,auditIdentity,profile,noteKeys,first,second);
+  const summary=route.length?`${routeSummary(route).range} · 剩餘 ${route.length} 小時`:
+    `${current.guessed?"估算 ":""}${current.temp}°C`;
+  const conditions=[...new Set(hours.map(h=>[OCC[h.occ],SETTINGS[h.env]].filter(Boolean).join("／")))].join(" → ");
+  const options=(n,value,other)=>`<label class="field"><span class="small muted">指定香水 ${n}</span><select id="layer-${n}">
+    <option value="">自動搭配</option>${candidates.map(({p})=>`<option value="${esc(p.id)}" ${value===p.id?"selected":""} ${other===p.id?"disabled":""}>${shortName(p)}</option>`).join("")}</select></label>`;
+  openSheet(`<h3>疊噴推薦</h3><div><b>${esc(conditions)}</b>
+    ${insightNote(esc(summary)+(hours.some(h=>h.wet)?" · 雨濕":"")+
+      (route.length&&hours.some(h=>h.guessed)?" · 部分時段為估算":""))}</div>
+    ${candidates.length>=2?`<div class="insight-selects">${options(1,first,second)}${options(2,second,first)}</div>`:""}
+    ${pairs.length?pairs.map(pairingCard).join(""):insightBox("目前沒有可搭配的組合",candidates.length<2?
+      "需要兩支有香調資料、尚未用完的持有香水。":"請改選不同款或不同濃度的香水。")}
+    ${insightNote(`本次有 ${candidates.length} 支可選。沿用今日評分，再依共同香調、厚重度與擴散度搭配。香氣與衝突風險為估計，實際以試聞為準。`)}`);
+  if (candidates.length>=2) {
+    const redraw=()=>pairingSheet($("#layer-1").value,$("#layer-2").value);
+    $("#layer-1").onchange=redraw;$("#layer-2").onchange=redraw;
+  }
+}
+function reportSheet(year=S.calMonth.slice(0,4),month=0){
+  const x=CabinetInsights.annual(S.wearList,S.perfumes,year,month,TODAY,OCC,
+    brand=>brandAlias(brand)||remoteCatalogQuery(brand.trim()));
+  const period=year+" 年"+(month?` ${month} 月`:"全年");
+  const name=k=>shortName(byId(k));
+  const ranking=(title,rows,label)=>{
+    if (!rows.length) return "";
+    const lines=rows.map(row=>insightBar(label(row.key),`${row.days} 天`,row.days/rows[0].days));
+    return insightBox(title,lines.slice(0,5).join("")+(rows.length>5?
+      `<details class="disclosure"><summary>其餘 ${rows.length-5} 名</summary>${lines.slice(5).join("")}</details>`:""));
+  };
+  const breakdown=(title,rows,label,description)=>insightBox(title,(rows.map(row=>
+    `<div class="report-line"><span>${label(row.key)}</span><div>${row.winners.map(w=>name(w.key)).join("、")}
+      ${insightNote(`${row.winners.length>1?"各 ":""}${row.winners[0].days} 天／共 ${row.days} 天`)}</div></div>`).join("")||
+      insightNote("這段期間還沒有可用資料。"))+insightNote(description));
+  const {power,last,again}=x.answers;
+  const feedback=x.reviews?`<div class="measure"><span>平均適合度</span><b>${x.nFit?x.fit.toFixed(1)+" / 5 · "+x.nFit+" 筆":"未評分"}</b></div>
+    <div>想再噴 ${again.yes} 次 · 不想 ${again.no} 次</div>
+    <div>太淡 ${power.light} · 剛好 ${power.ok} · 太濃 ${power.strong}</div>
+    <div>留香不足 ${last.short} · 剛好 ${last.ok} · 持久 ${last.long}</div>`:
+    insightNote("在用香紀錄點「回饋」，就能追蹤濃淡、留香和再噴意願。");
+  const t=x.trend;
+  const change=t?[t.up,t.down].filter(Boolean).map(r=>`<div class="measure"><span>${esc(accName(r.key))}</span>
+    <b>${r.before} 天 → ${r.after} 天</b></div>`).join("")||"兩段期間的主調使用天數相同。":"";
+  const trend=t?insightNote(`比較最早與最近各 ${t.size} 個有香調資料的用香日。`)+change:
+    insightNote("累積至少 4 個有香調資料的用香日後，會比較前後兩段期間使用天數變化最大的香調。");
+  const bars=x.months.map((n,i)=>`<button type="button" data-act="report-month" data-v="${i+1}"
+    aria-label="${i+1} 月，用香 ${n} 天" aria-pressed="${i+1===month}" ${year===TODAY.slice(0,4)&&i+1>+TODAY.slice(5,7)?"disabled":""}>
+    <span>${n||"–"}</span><i style="height:${Math.max(2,n*56/Math.max(1,...x.months))}px"></i><span>${i+1}月</span></button>`).join("");
+  openSheet(`<h3>年度報告</h3><div class="insight-box">
+    <div class="measure"><select id="report-year" class="insight-select" aria-label="報告年份">
+      ${x.years.map(y=>`<option value="${y}" ${y===year?"selected":""}>${y} 年</option>`).join("")}</select>
+      <button type="button" class="chip" data-act="report-month" data-v="0" aria-pressed="${!month}">看全年</button></div>
+    <div class="small muted">每月用香天數 · 點月份看當月排行</div>
+    <div class="report-months">${bars}</div></div>
+    <div><b>${period} · ${x.days} 天 · ${x.top.length} 支</b>
+    ${insightNote(`共 ${x.rows} 筆紀錄。同一天同一項目只計 1 天，回饋按筆計。`+
+      (x.missing?`有 ${x.missing} 筆找不到原香水，保留在總天數和回饋中。`:""))}</div>
+    ${!x.rows?insightBox("這段期間還沒有用香紀錄","可以從「今日」記錄用香，或在「紀錄」補記之前用過的香水。"):
+      ranking("最常用的香水",x.top,name)+ranking("最常用的品牌",x.brands,esc)+ranking("最常用的主調",x.families,k=>esc(accName(k)))+
+      breakdown("不同體感溫度下最常用",x.temps,esc,`行程採平均體感。已排除 ${x.skipped} 筆缺少溫度或僅有估算的紀錄。`)+
+      breakdown("各場合最常用",x.occ,k=>OCC[k],"僅計入有填寫場合的紀錄。")+
+      insightBox("用香偏好變化",trend)+insightBox(`穿香回饋 · ${x.reviews} 筆`,feedback)}`);
+  $("#report-year").onchange=e=>reportSheet(e.target.value);
+}
+
 function missingData(p){
   const empty=v=>v==null || typeof v==="string" && !v.trim() || Array.isArray(v) && !v.length;
   const range=(n,a,b)=>Number.isFinite(n) && n>=a && n<=b;
@@ -3864,6 +4092,14 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v, id = b.dataset.id;
   switch (a) {
+    case "pairing": case "purchase": case "report": case "report-month":
+      if (!globalThis.CabinetInsights) {toast("分析工具載入失敗，請重新整理");break}
+      if (a==="pairing") pairingSheet();
+      else if (a==="purchase") purchaseSheet(id);
+      else if (a==="report") reportSheet();
+      else reportSheet($("#report-year").value,Number(v));
+      break;
+    case "purchase-new": editSheet(null,{own:"wish"}); break;
     case "route": routeEditor(); break;
     case "route-clear": changeRoute(null); break;
     case "ranking": rankingSheet(); break;
@@ -4116,6 +4352,10 @@ document.addEventListener("input", e => {
 });
 const bottleUploads = new Map();
 document.addEventListener("change", async e => {
+  if (e.target.id==="today-env") {
+    changeEnvironment(e.target.value);
+    $("#today-env")?.focus({preventScroll:true});return;
+  }
   if (e.target.id !== "photo-in" || !e.target.files || !e.target.files[0]) return;
   const id = e.target.dataset.id, p = byId(id); if (!p) return;
   const job = Symbol(id), file = e.target.files[0];
