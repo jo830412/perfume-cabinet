@@ -40,3 +40,13 @@ test('provided bottle PNGs are local, transparent, and sensibly sized',()=>{
    assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(png[25],6);assert.ok(png.readUInt32BE(16)>150);assert.ok(png.readUInt32BE(20)>300 && png.readUInt32BE(20)<=460);assert.equal(api.imgUrl(v),'./'+v.catalogImage);
  }
 });
+test('full brand and product pasted into title repairs the exact existing record even with an incorrect brand field',()=>{
+ const cases=[{brand:'其他',name:"Etat Libre d'Orange You or Someone Like You",conc:'EDP'}, {brand:'',name:"Etat Libre d’Orange You or Someone Like You"}, {brand:'ELDO 解放橘郡',name:"Etat Libre d’Orange You or Someone Like You EDP"},{brand:'其他',name:'Diptyque Eau de Minthé'}];
+ for(const [i,entry] of cases.entries()){
+  const p={id:'manual',...entry,memo:'試香心得',t:321,catalogImage:'https://example.org/no.jpg'};
+  api.Store.data={perfumes:{manual:p},wears:{w:{perfumeId:'manual'}}};api.Store.fillNewCatalogDetails(data);
+  assert.equal(p.conc,'EDP'); assert.equal(p.catalogImage,i===3?'bottles/minthe-edp.png':'bottles/you-edp.png');assert.equal(p.name,i===3?'Eau de Minthé':'You or Someone Like You');assert.equal(p.memo,'試香心得');assert.equal(p.t,321);assert.equal(api.Store.data.wears.w.perfumeId,'manual');
+ }
+ assert.equal(api.newCatalogMatch({brand:'Other',name:'像你這樣的人'}),null);
+ assert.equal(api.newCatalogMatch({brand:'Diptyque',name:'Diptyque Eau de Minthé',conc:'EDT'}),null);
+});

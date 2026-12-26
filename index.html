@@ -682,7 +682,15 @@ const Store = {
         const value = p[key];
         if ((value == null || value === "" || (Array.isArray(value) && !value.length)) && match[key] != null) p[key] = match[key];
       }
-      p.aliases = [...new Set([...(p.aliases || []),match.name,...match.aliases])];
+      // 完整品名包含正確品牌時，修正重覆品牌的名稱欄，不重建紀錄。
+      const formerName = p.name;
+      if (repairTitleMatch(p,match)) {
+        p.brand = match.brand;
+        p.name = match.name;
+      }
+      // 舊版外部圖片位址不可靠；官方圖為備用，保留自行拍攝的照片。
+      if (!/^bottles\/[a-z\d-]+\.(?:jpg|png)$/.test(p.catalogImage || "")) p.catalogImage = match.catalogImage;
+      p.aliases = [...new Set([...(p.aliases || []),formerName,match.name,...match.aliases])];
     }
   },
   // 更新網站附的香水資料並保留個人欄位；跳過已刪除的香水和無須更正的自訂資料。
@@ -1306,7 +1314,9 @@ function photo(p, cls, loading = "lazy"){
   const cutout = PREPARED_BOTTLES.has(basename) ? basename : "";
   const imageId = !p.photo && url?.match(/\.(\d+)\.jpg$/)?.[1];
   const mask = BOTTLE_MASKS.has(imageId) ? ` data-masked style="--bottle-mask:url('./bottle-masks/${imageId}.png')"` : "";
-  return `<span class="ph ${cls}">${url ? `<img src="${esc(url)}" alt="" loading="${loading}" decoding="async"${mask}${cutout ? ` data-cutout="${esc(cutout)}"` : ""} onerror="this.remove()">` : ""}</span>`;
+  const fallback = /^bottles\/[a-z\d-]+\.png$/.test(p.catalogImage || "") ? "./" + p.catalogImage : "";
+  const backup = fallback && url !== fallback ? ` data-fallback="${esc(fallback)}"` : "";
+  return `<span class="ph ${cls}">${url ? `<img src="${esc(url)}" alt="" loading="${loading}" decoding="async"${mask}${cutout ? ` data-cutout="${esc(cutout)}"` : ""}${backup} onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;this.removeAttribute('data-masked');this.removeAttribute('data-cutout')}else{this.remove()}">` : ""}</span>`;
 }
 function meter(v){
   if (!Number.isFinite(v)) return '<span class="small muted">未評估</span>';
@@ -2238,17 +2248,27 @@ function remoteCatalogQuery(query){
   const alias = Object.entries(CATALOG_BRAND_ALIASES).find(([,names]) => names.some(name => searchText(name) === searchText(query)));
   return alias ? alias[0] : query;
 }
+// 手動新增可能把「品牌 + 品名」全填在名稱，或品牌填成其他文字。
+// 只比對這批已查證的版本：完整品牌+品名可確定身份；單獨品名仍須品牌吻合。
+function repairNameKey(value){
+  return searchText(value).replace(VERSION_SUFFIX, "").replace(/(?:淡香精|淡香水)$/, "").replace(/\s+/g, "");
+}
+function repairBrandKeys(v){
+  return [v.brand,...(CATALOG_BRAND_ALIASES[brandAlias(v.brand)] || [])].map(repairNameKey);
+}
+function repairTitleMatch(p,v){
+  const title = repairNameKey(p.name);
+  return repairBrandKeys(v).some(brand => [v.name,...v.aliases].some(n => title === brand + repairNameKey(n)));
+}
 function newCatalogMatch(p,b=Store.bundle){
-  if (!p?.brand || !p.name) return null;
-  const brand = catalogText(remoteCatalogQuery(p.brand));
-  const normalizeName = value => searchText(value).replace(VERSION_SUFFIX, "").replace(/淡香精$/, "").trim();
-  const title = normalizeName(p.name);
-  const names = [title];
-  for (const prefix of [brand,searchText(p.brand)]) if (title.startsWith(prefix + " ")) names.push(title.slice(prefix.length + 1));
+  if (!p?.name) return null;
+  const brand = repairNameKey(p.brand), title = repairNameKey(p.name);
   const explicit = searchText(p.conc);
-  const conc = explicit === "淡香精" ? "edp" : catalogConc(p.conc || searchText(p.name).match(VERSION_SUFFIX)?.[1]);
-  const entries = (b?.variants || []).filter(v => v.autoFillMissing && catalogText(v.brand) === brand &&
-    (!conc || catalogConc(v.conc) === conc) && [v.name,...v.aliases].some(n => names.includes(normalizeName(n))));
+  const suffix = searchText(p.name).match(VERSION_SUFFIX)?.[1] || (/淡香水$/.test(p.name) ? "edt" : /淡香精$/.test(p.name) ? "edp" : "");
+  const conc = explicit === "淡香精" ? "edp" : explicit === "淡香水" ? "edt" : catalogConc(p.conc || suffix);
+  const entries = (b?.variants || []).filter(v => v.autoFillMissing &&
+    (!conc || catalogConc(v.conc) === conc) &&
+    (repairTitleMatch(p,v) || (repairBrandKeys(v).includes(brand) && [v.name,...v.aliases].some(n => repairNameKey(n) === title))));
   return entries.length === 1 ? entries[0] : null;
 }
 function remoteSearchPhrase(query){
