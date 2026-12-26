@@ -403,6 +403,55 @@ html,body{margin:0}
 .src-row input{flex:1}
 .own-tag{justify-self:start;font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
 .similar{display:flex;gap:10px;align-items:center;width:100%;padding:10px 12px;border:0;border-radius:12px;background:var(--bg);text-align:left}
+
+/* 行程、推薦分數與回饋 */
+.today-tools,.measure,.feedback-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.today-tools{background:var(--surface);border-radius:12px;margin-top:-4px;padding:0 12px;gap:2px}
+.text-btn{background:none;border:0;min-height:44px;font-size:14px;color:var(--accent);padding:4px;font-weight:600}
+.measure{padding:5px 0;font-size:14px}
+.measure>:last-child{text-align:end}
+.warn{color:var(--amber)}
+.journey{padding:8px 14px 4px}
+.journey summary{font-size:14px}
+.journey .disclosure>summary{padding-inline:0}
+#stops{display:grid;gap:8px}
+.stop{display:grid;grid-template-columns:1fr 1.25fr 1.1fr 34px;gap:4px}
+#route-form select{min-width:0;min-height:44px;max-width:100%;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:9px}
+.stop .text-btn{font-size:22px}
+#route-form :disabled{opacity:.45}
+#route-preview{padding:10px;background:var(--bg);border-radius:10px}
+.scores .rank{display:block;border-top:1px solid var(--line);border-radius:0}
+.scores .rank>summary,.help-score>summary{padding:12px 0}
+.scores .rank>summary::after{margin-left:4px}
+.rank-no{color:var(--muted);font-size:13px;width:1.4em;text-align:center;flex:none}
+.rank-name{font-size:15px;flex:1;overflow-wrap:anywhere;font-weight:600}
+.rank-name span{display:block;font-weight:400}
+.rank-fit{white-space:nowrap;color:var(--accent);font-size:19px}
+.rank-fit small{font-size:12px}
+.rank-body{display:grid;background:var(--bg);padding:10px 14px;border-radius:10px;margin-bottom:14px}
+.rank-body .chip,.rank-body .small{margin-top:10px}
+.rank-body summary{padding-block:10px;cursor:pointer}
+.raw-total{border-top:1px solid var(--line);margin-top:6px}
+.review-group{border:none;padding:0;margin:0;min-width:0}
+.review-group legend{font-size:14px;padding:0 0 6px}
+.review-group>div{display:flex;gap:5px}
+.review-group button{padding:6px 2px;flex:1;min-height:44px;font-size:14px}
+.feedback-toggle{justify-content:start;font-weight:600;min-height:44px}
+.feedback-toggle input{width:20px;height:20px;accent-color:var(--accent)}
+.wear-timeline .review-btn{margin-left:auto;flex:none;min-height:40px;background:var(--surface);font-size:13px;padding:4px 10px}
+.wear-timeline li{align-items:center;overflow-wrap:anywhere}
+.wear-timeline .refill{flex:none}
+.wear-summary{flex-wrap:wrap}
+.wear-summary .entry-actions{flex-basis:100%;justify-content:end}
+.health-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.health-stats>div{background:var(--bg);border-radius:12px;font-size:13px;padding:10px 4px;text-align:center}
+.health-stats b{display:block;font-size:22px;color:var(--accent)}
+.health-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.health-row>.small{grid-column:1/-1}
+.health-row .chip,.journey .chip,#more-stop{min-height:44px}
+@media(max-width:365px){.shelf-toolbar .btn{padding-inline:9px}.shelf-actions{gap:5px}.stop{grid-template-columns:1fr 1.25fr 1.15fr 25px}#route-form .stop select{padding-inline:1px}.today-tools{padding-inline:6px}.today-tools .text-btn{font-size:13px}}
+
+
 </style>
 </head>
 <body>
@@ -516,7 +565,7 @@ function jitter(str){ let h = 2166136261; for (const c of str) { h ^= c.charCode
 
 const TODAY = ymd(new Date());
 const S = {
-  mode:"loading", perfumes:[], wearList:[],
+  mode:"loading", perfumes:[], wearList:[], learning:lsGet("learning")!==false,
   view:"today", q:"", fam:null, stock:"active", offset:0,
   recommendationBatch:[], seenRecommendations:new Set(),
   calMonth: TODAY.slice(0,7), logMode:"diary", ctx:null
@@ -568,6 +617,10 @@ function weatherForOcc(w,occ,period){
 function applyWeather(){
   const w = todayWeather();
   const hour = new Date().getHours();
+  if (S.ctx.plan) {
+    if (!validRoute(S.ctx.plan) || hour>=S.ctx.plan.end) delete S.ctx.plan;
+    resetRecommendationChoices();
+  }
   const clockPeriod = w ? (w.clockPeriod || "day") : (hour < 6 || hour >= 18 ? "night" : "day");
   if (S.ctx.clockPeriod && S.ctx.clockPeriod !== clockPeriod) resetRecommendationChoices();
   S.ctx.clockPeriod = clockPeriod;
@@ -809,7 +862,19 @@ const Store = {
   },
   async deletePerfume(id){ this.data.perfumes[id] = {id, del:true, t:Date.now()}; this.save(); },
   async addWear(w){ const id = `${w.date}-${Date.now().toString(36)}`; this.data.wears[id] = Object.assign({}, w, {id, t:Date.now()}); this.save(); return id; },
-  async updateWear(id, patch){ const cur = this.data.wears[id]; if (!cur) return; this.data.wears[id] = Object.assign({}, cur, patch, {id, t:Date.now()}); this.save(); },
+  async updateWear(id, patch){
+    const cur=this.data.wears[id];
+    if (!cur || cur.del) return;
+    const updated={...cur,...patch,id,t:Math.max(Date.now(),num(cur.t,0)+1)};
+    this.commitChanges({...this.data,wears:{...this.data.wears,[id]:updated}});
+  },
+  commitChanges(next){
+    // 儲存空間不足時保留原狀，讓呼叫端顯示錯誤。
+    localStorage.setItem(LKEY,JSON.stringify(next));
+    this.data=next;
+    resetRecommendationChoices();
+    this.save();
+  },
   async deleteWear(id){ const cur = this.data.wears[id]; this.data.wears[id] = {id, date:cur?.date, del:true, t:Date.now()}; this.save(); }
 };
 const wearsOn = date => S.wearList.filter(w => w.date === date);
@@ -1167,7 +1232,116 @@ function heatPenalty(ctx, scent, strength){
     ? Math.max(0, (strength - 3) / 2) : 0;
   return 5 * heat * scent.heavy * (.5 + .5 * projection);
 }
+
+// 每天同一支的回饋先取平均，補香次數本身不加分。缺少情境的補登只保留作筆記。
+function learnedScore(p,ctx,wears){
+  const days = new Map();
+  for (const w of wears) {
+    if (w.del || w.perfumeId !== p.id || !w.feedback || !w.date) continue;
+    const f = w.feedback;
+    const hasTemp = Number.isFinite(w.temp) && !w.guessed && Number.isFinite(ctx.temp) && !ctx.guessed;
+    const low=Number.isFinite(w.lowFeels) ? w.lowFeels : w.temp;
+    const high=Number.isFinite(w.highFeels) ? w.highFeels : w.temp;
+    const gap = hasTemp ? Math.max(0,low-ctx.temp,ctx.temp-high) : 0;
+    if (gap >= 6 || (!hasTemp && !w.occ)) continue;
+    const similar = w.occ === ctx.occ;
+    if (!similar && !hasTemp) continue;
+    const weight = (similar ? 1 : .4) * (hasTemp ? 1-gap/6 : .4) *
+      (typeof w.wet === "boolean" && w.wet !== ctx.wet ? .65 : 1);
+    const fit = Number.isInteger(f.fit) && f.fit>=1 && f.fit<=5 ? (f.fit-3)*.55 : 0;
+    const value = fit + ({strong:-.85,light:-.45,ok:.2}[f.power] || 0) +
+      ({short:-.5,ok:.15,long:.25}[f.last] || 0) + (f.again==="yes" ? .7 : f.again==="no" ? -1 : 0);
+    if (!Number.isFinite(value)) continue;
+    const d = days.get(w.date) || {weight:0,sum:0,n:0};
+    d.weight += weight;
+    d.sum += weight * Math.max(-2,Math.min(2,value));
+    d.n++;
+    days.set(w.date,d);
+  }
+  let total = 0, weight = 1;
+  for (const d of days.values()) { total += d.sum/d.n; weight += d.weight/d.n; }
+  return total/weight;
+}
+
+const SETTINGS = {outdoor:"戶外",indoor:"冷氣房",car:"車內",mixed:"室內外"};
+const hourLabel = h => String(h).padStart(2,"0")+":00";
+function validRoute(plan){
+  return Number.isInteger(plan?.end) && plan.end <= 24 && Array.isArray(plan.stops) &&
+    plan.stops.length > 0 && plan.stops.length <= 8 && plan.stops.every((s,i) =>
+      Number.isInteger(s?.hour) && s.hour >= 0 && s.hour < plan.end &&
+      (!i || s.hour > plan.stops[i-1].hour) && Object.hasOwn(SETTINGS,s.env) && Object.hasOwn(OCC,s.occ));
+}
+// 整點切段，只計算今天還沒結束的時段。捷徑僅代表當下，不混入逐時預報。
+function routeHours(plan,ctx,weather,day,hour){
+  if (!validRoute(plan)) return [];
+  const midnight = Date.parse(day+"T00:00:00+08:00");
+  const hours = [];
+  for (let h=Math.max(hour,plan.stops[0].hour); h<plan.end; h++){
+    const stop = plan.stops.filter(x => x.hour <= h).at(-1);
+    const at = midnight+h*3600000;
+    const row = weather?.rows?.find(x=>x.at===at);
+    const rain = weather?.rain?.find(x=>x.start<=at && x.end>at)?.value;
+    const known = Number.isFinite(row?.feels);
+    const apple = !known && ctx.src==="apple" && h===hour && Number.isFinite(ctx.temp);
+    const temp = known ? row.feels : apple ? ctx.temp : defaultCtx().temp;
+    const wet = known ? rain>=50 || row.humidity>=90 : apple && !!ctx.wet;
+    hours.push({hour:h,occ:stop.occ,env:stop.env,temp,wet,guessed:!(known || apple),rain:known ? rain : null,
+      period:h<6 || h>=18 ? "night":"day"});
+  }
+  return hours;
+}
+function currentRoute(ctx){
+  if (!ctx.plan) return [];
+  return routeHours(ctx.plan,ctx,ctx.src==="apple" ? null : todayWeather(),TODAY,new Date().getHours());
+}
+function routeSummary(hours){
+  const counts = {};
+  for (const h of hours) counts[h.occ]=(counts[h.occ]||0)+1;
+  const occ = Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  const temps = hours.filter(h=>!h.guessed).map(h=>h.temp);
+  const temp = Math.round(hours.reduce((n,h)=>n+h.temp,0)/hours.length);
+  const range = temps.length ? [...new Set([Math.min(...temps),Math.max(...temps)])].join("–")+"°C" : "月均溫估算";
+  return {occ,temp,wet:hours.some(h=>h.wet),guessed:temps.length!==hours.length,range};
+}
+function routeSpray(p,hours){
+  const nearby = hours.some(h=>["car","indoor"].includes(h.env) || ["office","date"].includes(h.occ));
+  const hot = hours.reduce((a,b)=>a.temp>=b.temp?a:b);
+  const advice = nearby ? {range:"1–2",reason:"行程有近距離接觸，先少量試噴"} : sprayAdvice(p,hot);
+  const after = p.longevity >= 4 ? 6 : p.longevity <= 2.5 && p.longevity > 0 ? 3 : 4;
+  const check = hours[after];
+  return {...advice,reason:advice.reason+(check ? `。約 ${hourLabel(check.hour)} 先聞一下，變淡再補 1 下` : "。行程內先不安排補香")};
+}
+function rankRoute(today,ctx,hours){
+  const rows = new Map();
+  const intent = ctx.intent && {...ctx.intent,period:undefined,occ:undefined};
+  for (const h of hours) {
+    for (const r of recommend(today,{...h,intent})){
+      if (!rows.has(r.p.id)) rows.set(r.p.id,{p:r.p,parts:{},segments:[]});
+      const row=rows.get(r.p.id);
+      for (const [name,value] of Object.entries(r.parts)) {
+        row.parts[name]=(row.parts[name]||0)+value/hours.length;
+      }
+      row.segments.push({hour:h.hour,score:r.score});
+    }
+  }
+  return [...rows.values()].map(r=>{
+    const {parts,p} = r;
+    if (hours.length>=6 && Number.isFinite(p.longevity)) {
+      parts["長行程留香"] = Math.max(-1,Math.min(1,(p.longevity-3)*.5))*Math.min(1,hours.length/8);
+    }
+    const why=[];
+    if (parts["長行程留香"]>0) why.push(`行程約 ${hours.length} 小時，這支留香較久`);
+    if (parts["近距離擴散"]>0) why.push("擴散較柔和，適合車內或冷氣房");
+    if (parts["個人回饋"]>.2) why.push("類似情境下，你曾給過好評");
+    if (!why.length) why.push("綜合行程各時段的天氣與場合排序");
+    return {...r,score:Object.values(parts).reduce((a,b)=>a+b,0),why};
+  }).sort((a,b)=>b.score-a.score);
+}
+
+
 function recommend(today, ctx){
+  const hours=currentRoute(ctx);
+  if (hours.length) return rankRoute(today,ctx,hours);
   const intent = ctx.intent;
   if (intent?.occ) ctx = {...ctx,occ:intent.occ};
   const t = ctx.temp, period = effectivePeriod(ctx);
@@ -1176,7 +1350,9 @@ function recommend(today, ctx){
   const totalWeight = weights.reduce((sum,[,weight]) => sum + weight,0);
   const suitability = value => Math.max(0,Math.min(100,num(value,NEUTRAL_SUITABILITY)));
   return S.perfumes.filter(availableToWear).map(p => {
-    let s = 0; const why = [];
+    const why = [], parts = {};
+    const add = (k,v)=>{ parts[k] = (parts[k] || 0) + v; };
+    const exposure = ctx.env==="indoor" ? .25 : ctx.env==="car" ? .4 : ctx.env==="mixed" ? .7 : 1;
     const st = num(p.strength, 3);
     const sea = p.seasons;
     if (sea) {
@@ -1191,62 +1367,64 @@ function recommend(today, ctx){
         }
       }
       const seasonScore = totalWeight ? (weightedScore / totalWeight) * .05 : 0;
-      s += seasonScore;
+      add("季節與體感",seasonScore*exposure);
       if (seasonScore >= .5 && bestSeason) {
         why.push([seasonScore, `季節適用度加分（${SEASON[bestSeason]}季 ${Math.round(suitability(sea[bestSeason]))}）`]);
       }
       const dn = suitability(sea[night ? "night" : "day"]);
       const timeScore = (dn - NEUTRAL_SUITABILITY) * .02;
-      s += timeScore;
+      add(night ? "夜間適用度" : "白天適用度",timeScore);
       if (night && dn >= 85) why.push([timeScore, `晚上適用度 ${Math.round(dn)}`]);
     } else if (Number.isFinite(p.tMin) && Number.isFinite(p.tMax)) {
       const lo = p.tMin, hi = p.tMax;
-      if (t >= lo && t <= hi) { s += 2.5; why.push([2.5, `${t}°C 在它的舒適溫度 ${lo}–${hi}°C 之間`]); }
-      else s -= (t < lo ? lo - t : t - hi) * 0.45;
+      if (t >= lo && t <= hi) { add("舒適溫度",2.5*exposure); why.push([2.5, `${t}°C 在它的舒適溫度 ${lo}–${hi}°C 之間`]); }
+      else add("舒適溫度",-(t < lo ? lo-t : t-hi)*.45*exposure);
     }
     const scent = ctx.wet || (ctx.guessed === false && t > 28) ? profile(p) : null;
-    s -= heatPenalty(ctx, scent, p.strength);
+    add("高溫與厚重度",-heatPenalty(ctx,scent,p.strength)*exposure);
     if (ctx.wet) {
       if (scent) {
         const wetScore = (scent.fresh - .4) * 2.5 - scent.heavy * 1.5;
-        s += wetScore;
+        add("潮濕與香調",wetScore*exposure);
         if (wetScore > 0 && scent.fresh >= .5) why.push([wetScore, "清爽香調適合潮濕天氣"]);
       }
-      if (st >= 4.5) s -= 1;
+      if (st >= 4.5) add("雨濕擴散",-exposure);
     }
     // 符合場合 +2.5、不符合 −1；還沒設定場合的當中性 +1，才不會因為沒填而幾乎輪不到
     // （符合場合不寫成理由：你已經選了場合，再寫一次是重複的）
     const occasions = activeOccasions(p);
-    if (!occasions.length) s += 1;
-    else if (occasions.includes(ctx.occ)) s += 2.5;
-    else s -= 1;
-    if (ctx.occ === "office" && st >= 4.5) s -= 1.5;
+    add(!occasions.length ? "未設定場合" : "場合適合度",!occasions.length ? 1 : occasions.includes(ctx.occ) ? 2.5 : -1);
+    if (ctx.occ === "office" && st >= 4.5) add("上班擴散過強",-1.5);
+    if (ctx.env === "car" || ctx.env === "indoor") add("近距離擴散",(3-st)*(ctx.env==="car" ? .85 : .45));
     if (["date","night","formal"].includes(ctx.occ) && num(p.longevity,3) >= 4) {
-      s += .6; why.push([.6, "留香較久，適合時間較長的場合"]);
+      add("場合留香",.6); why.push([.6, "留香較久，適合時間較長的場合"]);
     }
     const r = Math.max(1,Math.min(5,num(p.rating,3))), ratingScore = (r-3) * .7;
-    s += ratingScore;
+    add("我的評分",ratingScore);
     if (r >= 5) why.push([ratingScore, "你給它滿分"]); else if (r >= 4) why.push([ratingScore, "你的高分愛用款"]);
     if (intent) {
       if (Number.isFinite(p.strength) && intent.diffusion) {
         const diffusionScore = (p.strength-3) * (intent.diffusion === "low" ? -1 : 1) * 1.45;
-        s += diffusionScore;
+        add("擴散偏好",diffusionScore);
         if (diffusionScore > .5) why.push([diffusionScore,intent.diffusion === "low" ? "符合低擴散偏好" : "香氣較有存在感"]);
       }
       if (intent.prefer?.length || intent.avoid?.length) {
         const share = scentPreference(p);
         for (const family of intent.prefer || []) {
           const bonus = 2.7*share(family);
-          s += bonus;
+          add("偏好"+(FAM[family]||family),bonus);
           if (bonus >= 1) why.push([bonus,`符合你想要的${FAM[family]}調`]);
         }
-        for (const family of intent.avoid || []) s -= 4.5*share(family);
+        for (const family of intent.avoid || []) add("少一點"+(FAM[family]||family),-4.5*share(family));
       }
     }
-    s += jitter(today + p.id) * .8;
+    const learned = S.learning===false ? 0 : learnedScore(p,ctx,S.wearList || []);
+    if (learned) add("個人回饋",learned);
+    if (learned>.2) why.push([learned,"類似情境下，你曾給過好評"]);
+    add("每日微調",jitter(today + p.id) * .8);
     if (!why.length) why.push([0, "綜合今天的天氣與場合排序"]);
     why.sort((a,b) => b[0]-a[0]);
-    return {p, score:s, why: why.slice(0,3).map(x => x[1])};
+    return {p,parts, score:Object.values(parts).reduce((a,b)=>a+b,0), why: why.slice(0,3).map(x => x[1])};
   }).sort((a,b) => b.score - a.score);
 }
 
@@ -1511,6 +1689,7 @@ function renderIntent(){
       <div class="intent-inline"><input class="search" id="intent-input" type="search" aria-label="用一句話描述今天想噴的香水"
         maxlength="180" value="${esc(S.intentInput)}" placeholder="例：今晚約會，想低調一點，別太甜" required>
         <button class="btn ghost" type="submit">解析條件</button></div>
+      ${S.ctx.plan ? '<div class="small muted">指定場合或時段會改回一般選香。單選香調、擴散可沿用行程。</div>' : ""}
       ${pending ? pending.length ? `<div class="intent-inline" data-intent-preview aria-label="確認選香條件">${pending.map(([key,value,label]) =>
         `<label class="chip"><input type="checkbox" name="${key}" value="${value}" checked>${label}</label>`).join("")}</div>
         <div data-intent-preview><button class="btn primary" type="button" data-act="intent-apply">套用條件</button></div>` :
@@ -1537,9 +1716,10 @@ function renderPeriodPicker(ctx){
 function renderToday(){
   const el = $("#v-today"), c = {...S.ctx,occ:S.ctx.intent?.occ || S.ctx.occ};
   const occChips = Object.entries(OCC).map(([k,v]) => `<button class="chip" data-act="occ" data-v="${k}" aria-pressed="${c.occ===k}">${v}</button>`).join("");
-  let html = renderWeather() + `<div class="occasions" role="group" aria-label="今天的場合">${occChips}</div>`;
+  const hours = currentRoute(c);
+  let html = hours.length ? routeCard(hours) : renderWeather() + `<div class="occasions" role="group" aria-label="今天的場合">${occChips}</div>`;
   if (!S.perfumes.length) { el.innerHTML = html + emptyState(); return; }
-  html += renderPeriodPicker(c);
+  if (!hours.length) html += renderPeriodPicker(c);
 
   const recs = recommend(TODAY, c);
   const todayWears = wearsOn(TODAY);
@@ -1554,7 +1734,7 @@ function renderToday(){
   const main = worn ? {p:worn, why:[]} : ordered[0];
   const p = main.p, alts = ordered.filter(r => r.p.id !== p.id).slice(0,RECOMMENDATION_BATCH_SIZE-1);
   const showBatch = !worn && recs.length > RECOMMENDATION_BATCH_SIZE;
-  const spray = worn ? null : sprayAdvice(p, c);
+  const spray = worn ? null : hours.length ? routeSpray(p,hours) : sprayAdvice(p,c);
   const [leadReason, ...otherReasons] = main.why;
   const altWhy = altReasons(main, alts);
   // 已記錄時顯示「今天以前」最後一次噴的時間，才不會和「已記錄」互相矛盾
@@ -1562,7 +1742,7 @@ function renderToday(){
   const prevText = prev ? sinceText(prev) : worn ? "第一次噴" : "未噴過";
   const timeline = todayWears.length ? `<ol class="wear-timeline" aria-label="今天的使用紀錄">${todayWears.map((w,i) => {
     const wp = byId(w.perfumeId), refill = todayWears.slice(0,i).some(x => x.perfumeId === w.perfumeId);
-    return `<li><span class="mono">${esc(w.time || "—")}</span><span>${esc(wp?.name || "已移除的香水")}</span>${refill ? '<span class="refill">補香</span>' : ""}</li>`;
+    return `<li><span class="mono">${esc(w.time || "—")}</span><span>${esc(wp?.name || "已移除的香水")}</span>${refill ? '<span class="refill">補香</span>' : ""}${wp ? feedbackButton(w) : ""}</li>`;
   }).join("")}</ol>` : "";
   html += `<article class="card pick" style="--c:${famColor(p)}">
     <div class="eyebrow">${worn ? (todayWears.length > 1 ? `今天記錄了 ${todayWears.length} 次 · 最近一次` : "今天噴的是") : "今日推薦"}</div>
@@ -1589,7 +1769,7 @@ function renderToday(){
       <div>${metric("持久度", p.longevity)}</div>
       <div><span class="label">${worn ? "前一次噴" : "上次噴"}</span><b>${esc(prevText)}</b></div>
     </div>
-  </article>` + renderIntent();
+  </article>` + todayTools(hours,recs,main) + renderIntent();
   if (showBatch || alts.length) html += `<div class="alt-heading">
     ${alts.length ? `<h2>${worn ? "想換一支的話" : "其他選擇"}</h2>` : ""}
     ${showBatch ? '<button class="btn ghost batch-action" data-act="batch-shuffle">換一批</button>' : ""}
@@ -1626,6 +1806,7 @@ function renderShelf(){
     <div class="toolbar shelf-toolbar">
       ${famUsed.length ? `<button type="button" class="btn ghost fam-toggle${S.fam ? " is-active" : ""}" data-act="fam-toggle" aria-expanded="${!!S.famOpen}">${S.fam ? "香調：" + esc(FAM[S.fam] || S.fam) : "香調"}</button>` : ""}
       <div class="shelf-actions">
+        <button type="button" class="btn ghost" data-act="health">健檢</button>
         <button type="button" class="btn ghost" data-act="compare">比較</button>
         <button type="button" class="btn primary" data-act="new">新增</button>
       </div>
@@ -1861,7 +2042,11 @@ function renderPrefs(){
         </div>
       </details>
     </div>
-    <h2>其他設定</h2>
+    <h2>個人化選香</h2>
+    <div class="card">
+      <label class="feedback-toggle"><input type="checkbox" id="learn" ${S.learning?"checked":""}> 用我的回饋調整推薦</label>
+      <div class="small muted">已回饋 ${S.wearList.filter(w=>w.feedback).length} 筆。關閉後這台裝置會保留紀錄，暫停加減分。回饋會隨使用紀錄一同備份。</div>
+    </div>
     <h2>Codex 自動查香水</h2>
     <div class="card">
       ${codexPair() ? `<p class="small">已配對。輸入香水品名就會用電腦上的 Codex 查詢。</p>
@@ -1886,6 +2071,11 @@ function renderPrefs(){
         <div>・已用完、願望清單、試香紀錄的香水不會推薦</div>
       </div>
     </details>`;
+  $("#learn").onchange=e=>{
+    S.learning=e.target.checked;
+    lsSet("learning",S.learning);
+    resetRecommendationChoices();
+  };
   const input = $("#io");
   input.value = draft;
   if (hadFocus && restoreOpen) {
@@ -3105,6 +3295,7 @@ function daySheet(date){
           ${context ? `<div class="small muted">${esc(context)}</div>` : ""}
         </div>
         <div class="entry-actions">
+          ${perfume ? feedbackButton(wear,true) : ""}
           <button class="chip" data-act="edit-wear" data-id="${esc(wear.id)}" data-v="${esc(date)}">更改</button>
           <button class="chip danger-chip" data-act="del-wear" data-id="${esc(wear.id)}" data-v="${esc(date)}">刪除</button>
         </div>
@@ -3164,12 +3355,345 @@ function editDaySheet(date, wearId = null){
     if (save.disabled || !byId(selected)) return;
     save.disabled = true;
     const time = $("#day-time").value || undefined;
-    await act(() => entry ? Store.updateWear(entry.id,{perfumeId:selected,time}) : Store.addWear({date,time,perfumeId:selected}),"已儲存紀錄");
+    await act(() => entry ? Store.updateWear(entry.id,{perfumeId:selected,time,...(entry.perfumeId!==selected ? {feedback:null} : {})}) : Store.addWear({date,time,perfumeId:selected}),"已儲存紀錄");
     if (form.isConnected && !$("#sheet").hidden) daySheet(date);
   });
   renderOptions();
   updateSelection();
 }
+
+
+/* ---------- 個人回饋、行程及推薦明細 ---------- */
+function wearContext(ctx){
+  const hours = currentRoute(ctx);
+  if (!hours.length) return {occ:ctx.intent?.occ || ctx.occ,temp:ctx.temp,wet:!!ctx.wet,guessed:!!ctx.guessed};
+  const {occ,temp,wet,guessed}=routeSummary(hours);
+  const temps=hours.map(h=>h.temp);
+  return {occ,temp,wet,guessed,planned:true,lowFeels:Math.min(...temps),highFeels:Math.max(...temps)};
+}
+const FEEDBACK_FIELDS = [
+  ["fit","這次適合嗎？",[[1,"1 ★"],[2,"2 ★"],[3,"3 ★"],[4,"4 ★"],[5,"5 ★"]]],
+  ["power","濃淡",[["light","太淡"],["ok","剛好"],["strong","太濃"]]],
+  ["last","留香",[["short","不足"],["ok","剛好"],["long","持久"]]],
+  ["again","類似天氣和場合，還想噴嗎？",[["yes","想再噴"],["no","不想"]]]
+];
+function feedbackButton(w,history=false){
+  return `<button class="chip review-btn" data-act="feedback" data-id="${esc(w.id)}" data-v="${history?"day":"today"}">${w.feedback ? (w.feedback.fit ? esc(w.feedback.fit)+" ★" : "已回饋") : "回饋"}</button>`;
+}
+function feedbackSheet(id,origin){
+  const w=S.wearList.find(item=>item.id===id);
+  if (!w || !byId(w.perfumeId)) return;
+  const context = [wearDateLabel(w.date),w.time,w.planned?"行程平均":"",OCC[w.occ],Number.isFinite(w.temp) ? (w.guessed?"約 ":"")+w.temp+"°C" : "",w.wet?"雨濕":""];
+  const note = !w.occ && (!Number.isFinite(w.temp) || w.guessed) ? "這筆缺少使用情境，回饋只作紀錄。" :
+    S.learning ? "選一項就能儲存。回饋只微調這支在相似情境的排名。" : "個人化已關閉，只儲存這筆回饋。";
+  openSheet(`<h3>這次用起來如何？</h3>
+    <div><b>${esc(byId(w.perfumeId).name)}</b><div class="small muted">${esc(context.filter(Boolean).join(" · "))}</div></div>
+    <form id="feedback-form" class="perfume-form">
+      ${FEEDBACK_FIELDS.map(([key,label,choices])=>`<fieldset class="review-group"><legend>${label}</legend>
+        <div>${choices.map(([k,title])=>`<button type="button" class="chip" data-field="${key}" data-choice="${k}" aria-pressed="${w.feedback?.[key]===k}">${title}</button>`).join("")}</div>
+      </fieldset>`).join("")}
+      <div class="small muted">${note}</div>
+      <div class="actions form-actions">${w.feedback?'<button type="button" id="review-remove" class="btn ghost">清除此筆回饋</button>':""}
+        <button class="btn primary" type="submit">儲存回饋</button></div>
+    </form>`);
+  const form=$("#feedback-form");
+  form.onclick=e=>{
+    const b=e.target.closest("[data-field]");
+    if (!b) return;
+    const active=b.getAttribute("aria-pressed")==="true";
+    b.parentElement.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",el===b && !active));
+  };
+  const commit=async feedback=>{
+    const latest=Store.data.wears[id];
+    if (!latest || latest.del || latest.perfumeId!==w.perfumeId || latest.t!==w.t) {
+      closeSheet(); toast("紀錄已變動，請重新打開"); return;
+    }
+    await Store.updateWear(id,{feedback});
+    if (origin==="day") daySheet(w.date); else closeSheet();
+    toast(feedback ? "已儲存這次的回饋" : "已清除此筆回饋");
+  };
+  if (w.feedback) $("#review-remove").onclick=e=>{
+    if (confirmDelete(e.currentTarget,"確認清除？")) act(()=>commit(null));
+  };
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const f={};
+    for (const b of form.querySelectorAll('[data-field][aria-pressed="true"]')){
+      f[b.dataset.field]=b.dataset.field==="fit" ? +b.dataset.choice : b.dataset.choice;
+    }
+    if (!Object.keys(f).length) { toast("請至少選一項"); return; }
+    act(()=>commit(f));
+  };
+}
+function changeRoute(plan){
+  if (plan) {
+    S.ctx=selectTodayPeriod(S.ctx,"auto");
+    if (S.ctx.intent?.occ) {
+      delete S.ctx.intent.occ;
+      if (!Object.keys(S.ctx.intent).length) delete S.ctx.intent;
+    }
+    S.ctx.plan=plan;
+    lsSet("saved-route",plan);
+  } else delete S.ctx.plan;
+  applyWeather(); saveCtx(); resetRecommendationChoices(); closeSheet(); renderToday();
+  toast(plan?"已依剩餘行程選香":"已回到一般選香");
+}
+function routeRows(hours){
+  return hours.map(h=>`<div class="measure"><span>${hourLabel(h.hour)}　${OCC[h.occ]} · ${SETTINGS[h.env]}</span>
+    <span>${h.guessed?"估算 ":""}${h.temp}°C${Number.isFinite(h.rain)?" · ☂ "+h.rain+"%":""}${h.wet?" 雨濕":""}</span></div>`).join("");
+}
+function routeCard(hours){
+  const {range}=routeSummary(hours);
+  const w = S.ctx.src!=="apple" && todayWeather();
+  const missing=hours.filter(h=>h.guessed).length;
+  return `<div class="card journey">
+    <div class="measure"><b>${hourLabel(hours[0].hour)}–${hourLabel(hours.at(-1).hour+1)} · 行程選香</b>
+      <button class="chip" data-act="route">編輯行程</button></div>
+    <div class="small muted">${esc(w?.place || (S.ctx.src==="apple"?"Apple 天氣":"暫無逐時預報"))} · ${range} · 約 ${hours.length} 小時</div>
+    ${missing ? `<div class="small warn">有 ${missing} 個時段缺少預報，採用月均溫估算。</div>` : ""}
+    <details class="disclosure"><summary>逐時天氣與活動</summary>${routeRows(hours)}
+      <button class="chip" data-act="wxrefresh">重新抓天氣</button></details>
+    <button class="text-btn" data-act="route-clear">結束行程，改用一般選香</button></div>`;
+}
+function routeEditor(){
+  const last=lsGet("saved-route");
+  const work={end:24,stops:[
+    {hour:13,occ:"office",env:"car"},{hour:14,occ:"office",env:"indoor"},
+    {hour:19,occ:"casual",env:"mixed"},{hour:20,occ:"office",env:"indoor"},{hour:23,occ:"office",env:"car"}]};
+  const now=new Date().getHours();
+  const simple={end:24,stops:[{hour:now,occ:S.ctx.intent?.occ||S.ctx.occ,env:"mixed"}]};
+  const choice=validRoute(S.ctx.plan) ? S.ctx.plan : validRoute(last) && last.end>now ? last : work;
+  const copy=plan=>({end:plan.end,stops:plan.stops.map(s=>({...s}))});
+  let plan=copy(choice);
+  const options=(values,current)=>Object.entries(values).map(([key,label])=>
+    `<option value="${key}"${String(current)===key?" selected":""}>${label}</option>`).join("");
+  const hours=first=>Object.fromEntries(Array.from({length:24},(_,i)=>[first+i,hourLabel(first+i)]));
+  openSheet(`<h3>行程選香</h3>
+    <div class="small muted">今天每段活動會持續到下一段開始。略過已結束的時段，冷氣房與車內會降低戶外天氣的影響。</div>
+    <div class="chips"><button class="chip" id="preset-work">午後上班</button><button class="chip" id="preset-now">從現在開始</button></div>
+    <form id="route-form" class="perfume-form">
+      <div id="stops"></div>
+      <div class="measure"><button class="chip" type="button" id="more-stop">＋ 新增一段</button>
+        <label>回家 <select id="route-end">${options(hours(1),plan.end)}</select></label></div>
+      <div id="route-preview" class="small" role="status"></div>
+      <div class="small muted">套用後沿用香調及擴散偏好。行程只在今天生效，下次開啟編輯時可沿用。</div>
+      <button class="btn primary form-actions" id="apply-route" type="submit">套用今天的行程</button>
+    </form>`);
+  const form=$("#route-form"),stops=$("#stops"),end=$("#route-end"),preview=$("#route-preview");
+  function validate(){
+    const message=!validRoute(plan)?"請依先後排好時段，回家時間要晚於最後一段。":
+      plan.end<=new Date().getHours()?"這段行程已結束，請選擇較晚的回家時間。":"";
+    const hours=currentRoute({...S.ctx,plan});
+    const missed=hours.filter(h=>h.guessed).length;
+    preview.classList.toggle("warn",!!message);
+    preview.textContent=message || `剩餘約 ${hours.length} 小時 · ${routeSummary(hours).range}`+(missed ? `（${missed} 小時採估算）`:"");
+    $("#apply-route").disabled=!!message;
+    return !message;
+  }
+  function draw(){
+    end.value=String(plan.end);
+    stops.innerHTML=plan.stops.map((s,i)=>`<div class="stop">
+      <select aria-label="第 ${i+1} 段起始時間" data-key="hour">${options(hours(0),s.hour)}</select>
+      <select aria-label="第 ${i+1} 段場合" data-key="occ">${options(OCC,s.occ)}</select>
+      <select aria-label="第 ${i+1} 段環境" data-key="env">${options(SETTINGS,s.env)}</select>
+      <button class="text-btn" aria-label="移除第 ${i+1} 段" type="button" data-remove="${i}" ${plan.stops.length===1?"disabled":""}>×</button></div>`).join("");
+    $("#more-stop").disabled=plan.stops.length>=8;
+    validate();
+  }
+  form.onchange=()=>{
+    plan.end=+end.value;
+    plan.stops=[...stops.children].map(row=>{
+      const [h,o,e]=row.querySelectorAll("select");
+      return {hour:+h.value,occ:o.value,env:e.value};
+    });
+    validate();
+  };
+  stops.onclick=e=>{
+    const b=e.target.closest("[data-remove]");
+    if (b) {plan.stops.splice(+b.dataset.remove,1);draw();}
+  };
+  $("#preset-work").onclick=()=>{plan=copy(work);draw();};
+  $("#preset-now").onclick=()=>{plan=copy(simple);draw();};
+  $("#more-stop").onclick=()=>{
+    const start=plan.stops[0].hour;
+    const free=Array.from({length:24},(_,i)=>i).find(h=>h>start && h>=now && h<plan.end && !plan.stops.some(s=>s.hour===h));
+    if (free===undefined) {toast("請先調整起始或回家時間，留出一小時");return;}
+    plan.stops.push({hour:free,occ:"casual",env:"mixed"});
+    plan.stops.sort((a,b)=>a.hour-b.hour);
+    draw();
+  };
+  form.onsubmit=e=>{e.preventDefault();if (validate()) changeRoute(plan);};
+  draw();
+}
+const matchIndex=score=>Math.round(50+50*Math.tanh(score/5));
+const signedScore=n=>(n>=.005?"+":"")+(Math.abs(n)<.005?0:n).toFixed(2);
+function todayTools(hours,recs,main){
+  const row=recs.find(x=>x.p.id===main.p.id);
+  return `<div class="today-tools">
+    <button class="text-btn" data-act="route">${hours.length?"調整行程":"行程選香"}</button>
+    ${recs.length?`<button class="text-btn" data-act="ranking">推薦明細${row ? " · "+matchIndex(row.score)+" 分":""}</button>`:""}</div>`;
+}
+function rankingSheet(){
+  const hours=currentRoute(S.ctx), rows=recommend(TODAY,S.ctx);
+  const current=wearsOn(TODAY).at(-1)?.perfumeId || recommendationOrder(rows)[0]?.p.id;
+  const label=hours.length?`依剩餘 ${hours.length} 個時段平均，另計長行程留香。`:
+    `${OCC[S.ctx.intent?.occ || S.ctx.occ]} · ${S.ctx.guessed?"估算 ":""}${S.ctx.temp}°C${S.ctx.wet?" · 雨濕":""}`;
+  openSheet(`<h3>推薦明細</h3>
+    <div><b>${esc(label)}</b><div class="small muted">共 ${rows.length} 支現有香水，依原始總分排列。點開看各項加減分。</div></div>
+    <details class="disclosure help-score"><summary>適合度怎麼看？</summary>
+      <div class="small muted">適合度把原始總分換算成 0–100 分，0 原始分對應 50 分。使用 50 ＋ 50 × tanh（總分 ÷ 5）平滑換算，並非成功機率。顯示值四捨五入，排名用完整精度。${S.learning?"相似情境的回饋最多影響原始分 ±2。":"個人回饋已暫停計分。"}</div>
+    </details>
+    <div class="scores">${rows.map(({p,score,parts,segments},i)=>{
+      const spray=hours.length ? routeSpray(p,hours) : sprayAdvice(p,{...S.ctx,occ:S.ctx.intent?.occ||S.ctx.occ});
+      return `<details class="disclosure rank">
+      <summary><span class="rank-no">${i+1}</span>
+        <span class="rank-name">${esc(p.name)}<span class="small muted">${esc([p.brand,p.conc].filter(Boolean).join(" · "))}${p.id===current?" · 首頁顯示":""}</span></span>
+        <b class="rank-fit">${matchIndex(score)} <small>分</small></b></summary>
+      <div class="rank-body">${Object.entries(parts).filter(([,n])=>Math.abs(n)>=.005).map(([name,n])=>
+        `<div class="measure"><span>${esc(name)}</span><b class="${n<0?"warn":""}">${signedScore(n)}</b></div>`).join("")}
+        <div class="measure raw-total"><b>原始總分</b><b>${signedScore(score)}</b></div>
+        ${segments?`<details><summary>各時段原始分</summary>${segments.map((s,j)=>`<div class="measure"><span>${hourLabel(s.hour)} · ${OCC[hours[j].occ]} · ${SETTINGS[hours[j].env]}</span>${signedScore(s.score)}</div>`).join("")}</details>`:""}
+        <div class="small"><b>建議噴 ${spray.range} 下</b> · ${esc(spray.reason)}</div>
+        <button class="chip" data-act="open" data-id="${esc(p.id)}">查看香水</button>
+      </div></details>`;}).join("")}</div>`);
+}
+
+
+/* ---------- 香水櫃健檢：只從本機已載入的目錄補空白，不合併或刪除 ---------- */
+const REPAIR_FIELDS = {conc:"濃度",notes:"香調說明",accords:"主要香調",families:"香調分類",seasons:"季節及時段",
+  strength:"擴散度",longevity:"持久度",source:"Fragrantica 來源",catalogImage:"瓶照",fragranticaRating:"社群評分"};
+function auditIdentity(p){
+  const alias=newCatalogMatch(p);
+  const brand=remoteCatalogQuery(p.brand || "");
+  const normalized={...p,brand};
+  const id=fragranticaId(p.source),conc=catalogConc(p.conc);
+  const options=versionOptions(normalized);
+  if (alias && !options.includes(alias)) options.push(alias);
+  const allowed=options.filter(item=>(!conc || catalogConc(item.conc)===conc) &&
+    (!p.source || (id && id===fragranticaId(item.source))));
+  const suffix=catalogText(p.name).match(VERSION_SUFFIX)?.[1];
+  const conflict=!!(conc && suffix && catalogConc(suffix)!==conc) ||
+    (!!options.length && !allowed.length);
+  const match=!conflict && allowed.length===1 && (conc || (id && id===fragranticaId(allowed[0].source))) ? allowed[0] : null;
+  return {conflict,match,id,key:versionKey(alias || normalized),conc};
+}
+function missingData(p){
+  const empty=v=>v==null || typeof v==="string" && !v.trim() || Array.isArray(v) && !v.length;
+  const range=(n,a,b)=>Number.isFinite(n) && n>=a && n<=b;
+  const issues=[];
+  for (const [key,name] of [["name","品名"],["brand","品牌"],["conc","濃度"]]) if (empty(p[key])) issues.push("缺"+name);
+  if (p.conc && !Object.hasOwn(VERSION_CONCENTRATIONS,catalogConc(p.conc))) issues.push("濃度待確認");
+  if (!fragranticaId(p.source)) issues.push(p.source?"來源格式待確認":"缺 Fragrantica 來源");
+  if (!formattedCommunityScore(p)) issues.push("缺有效評分");
+  if (!imgUrl(p)) issues.push("缺瓶照");
+  const notes=splitNotes(p.notes);
+  if (empty(p.notes)) issues.push("缺香調說明");
+  else {
+    const gaps=NOTE_FIELDS.slice(0,3).filter(([k])=>!notes[k]).map(([,v])=>v);
+    if (gaps.length) issues.push(gaps.length===3 ? "僅有整體香調" : "未列"+gaps.join("、"));
+  }
+  if (!p.accords?.some?.(a=>Array.isArray(a) && a[0] && range(a[1],.01,100))) issues.push("缺主要香調比例");
+  if (!p.families?.length) issues.push("缺香調分類");
+  const gaps=Object.keys(SEASON).filter(k=>!range(p.seasons?.[k],0,100));
+  if (gaps.length) issues.push("缺"+gaps.map(k=>SEASON[k]).join("、")+"適用度");
+  for (const k of ["strength","longevity"]) if (!range(p[k],1,5)) issues.push("缺有效"+REPAIR_FIELDS[k]);
+  return issues;
+}
+function inspectShelf(items){
+  const identities=items.map(auditIdentity);
+  return items.map((p,i)=>{
+    const {match,conflict,id,key,conc}=identities[i];
+    const issues=missingData(p);
+    if (conflict) issues.push("品名、濃度或來源不一致");
+    const same=identities.some((other,j)=>i!==j && ((id && id===other.id && conc===other.conc) ||
+      (p.name && p.brand && conc && key===other.key)));
+    if (same) issues.push("可能重複收藏");
+    if (id && identities.some((other,j)=>j!==i && other.id===id && other.conc && conc && other.conc!==conc))
+      issues.push("同一來源有不同濃度");
+    const patch={};
+    if (match && p.brand && p.name && !p.customVersion) {
+      const fid=fragranticaId(match.source);
+      const b=Store.bundle;
+      const src={...match,...b.details?.[fid]};
+      const missing=v=>v==null || v==="" || (Array.isArray(v) && !v.length);
+      for (const field of Object.keys(REPAIR_FIELDS)){
+        if (field==="seasons"){
+          for (const k of Object.keys(SEASON)){
+            if (p.seasons?.[k]==null && Number.isFinite(src.seasons?.[k])){
+              patch.seasons ||= {...p.seasons};
+              patch.seasons[k]=src.seasons[k];
+            }
+          }
+        } else if (field==="fragranticaRating"){
+          const rating=b.ratings?.[fid] ?? src.fragranticaRating;
+          if (missing(p[field]) && !formattedCommunityScore({...p,...patch}) && Number.isFinite(rating)) patch[field]=rating;
+        } else if (missing(p[field]) && !missing(src[field])) patch[field]=src[field];
+      }
+    }
+    return {p,issues,patch};
+  });
+}
+function applyRepairs(rows){
+  const perfumes={...Store.data.perfumes};
+  let count=0;
+  for (const {p,patch} of rows) {
+    if (!Object.keys(patch).length) continue;
+    if (perfumes[p.id]!==p || p.del) return false;
+    perfumes[p.id]={...p,...patch,t:Math.max(Date.now(),num(p.t,0)+1)};
+    count++;
+  }
+  if (!count) return false;
+  Store.commitChanges({...Store.data,perfumes});
+  return true;
+}
+async function healthSheet(){
+  const rows=inspectShelf(S.perfumes);
+  const repairs=rows.filter(r=>Object.keys(r.patch).length);
+  const issues=rows.filter(r=>r.issues.length || Object.keys(r.patch).length);
+  const entry=({p,patch,issues})=>{
+    const fields=Object.keys(patch).map(k=>REPAIR_FIELDS[k]);
+    return `<article class="health-row"><div><b>${esc(p.name || "未命名")}</b>
+      <div class="small muted">${esc([p.brand,p.conc].filter(Boolean).join(" · "))}</div></div>
+      <button class="chip" data-act="open" data-id="${esc(p.id)}">查看</button>
+      <div class="small warn">${esc(issues.join("、"))}</div>
+      ${fields.length ? `<div class="small">可補 ${esc(fields.join("、"))}</div>`:""}</article>`;
+  };
+  openSheet(`<h3>香水櫃健檢</h3>
+    <div class="health-stats"><div><b>${rows.length}</b>全櫃檢查</div><div><b>${issues.length}</b>資料待確認</div><div><b>${repairs.length}</b>可補資料</div></div>
+    <div class="small muted">含用完、想買和試香。以內建目錄核對已知版本，只補空白，不刪除或合併。部分品牌只公布整體香調。</div>
+    ${repairs.length?`<button class="btn primary" id="fill-known">補齊 ${repairs.length} 支可核對的資料</button>`:""}
+    <div id="image-check" role="status" class="small muted">正在驗證瓶照…</div>
+    <div id="image-issues"></div>
+    <div>${issues.map(entry).join("") || '<div class="small">欄位檢查完成，沒有待確認項目。</div>'}</div>
+    <div class="small muted">若仍有缺漏，點「查看」核對來源、編輯或上傳照片。無法由目錄判斷的版本請自行核對。</div>`);
+  if (repairs.length) $("#fill-known").onclick=()=>act(()=>{
+    if (applyRepairs(repairs)) toast(`已補入 ${repairs.length} 支可核對的欄位`);
+    else toast("收藏已有變更，請重新核對");
+    healthSheet();
+  });
+  const status=$("#image-check"),bad=$("#image-issues");
+  const queue=rows.filter(r=>imgUrl(r.p));
+  const total=queue.length;
+  let checked=0,failed=0;
+  const active=()=>status.isConnected && !$("#sheet").hidden;
+  const show=()=>{status.textContent=`瓶照已檢查 ${checked} / ${total} · 缺圖 ${rows.length-total} · 載入失敗 ${failed}`;};
+  show();
+  async function worker(){
+    while (queue.length && active()){
+      const {p}=queue.shift();
+      try {await loadPhoto(imgUrl(p));}
+      catch {
+        if (!active()) return;
+        failed++;
+        bad.insertAdjacentHTML("beforeend",entry({p,patch:{},issues:["原圖載入失敗，請檢查網路或更換圖片"]}));
+      }
+      if (!active()) return;
+      checked++;show();
+    }
+  }
+  await Promise.all(Array.from({length:4},worker));
+}
+
 
 /* ---------- events ---------- */
 document.addEventListener("submit", e => {
@@ -3226,6 +3750,11 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v, id = b.dataset.id;
   switch (a) {
+    case "route": routeEditor(); break;
+    case "route-clear": changeRoute(null); break;
+    case "ranking": rankingSheet(); break;
+    case "feedback": feedbackSheet(id,v); break;
+    case "health": healthSheet(); break;
     case "codex-disconnect":
       lsSet(CODEX_PAIR,null); renderPrefs(); toast("已解除 Codex 配對");
       break;
@@ -3256,6 +3785,10 @@ document.addEventListener("click", async e => {
         else selected[key] = value;
       }
       if (!Object.keys(selected).length) { toast("請至少選一個條件"); break; }
+      if (S.ctx.plan && (selected.occ || selected.period)) {
+        delete S.ctx.plan;
+        toast("改用句子指定的場合或時段，已結束行程選香");
+      }
       S.ctx.intent = selected;
       S.intentPreview = null;
       applyWeather(); saveCtx(); resetRecommendationChoices(); renderToday();
@@ -3313,7 +3846,7 @@ document.addEventListener("click", async e => {
       if (Sync.on && !Sync.valid()) Sync.connect(); // 順便取得同步授權（要在點擊當下）
       closeSheet();
       const refill = wearsOn(TODAY).some(w => w.perfumeId === id);
-      await act(() => Store.addWear({date:TODAY, time:nowTime(), perfumeId:id, occ:S.ctx.intent?.occ || S.ctx.occ, temp:S.ctx.temp, wet:!!S.ctx.wet}),
+      await act(() => Store.addWear({date:TODAY, time:nowTime(), perfumeId:id, ...wearContext(S.ctx)}),
         refill ? `已記錄補香：${p.name}` : `已記錄：今天噴 ${p.name}`);
       if (S.view !== "today") location.hash = "today";
       break;
