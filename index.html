@@ -435,7 +435,7 @@ html,body{margin:0}
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="./enrichment.js"></script>
+<script src="./enrichment.js?v=__APP_VERSION__"></script>
 <script src="./codex-search.js"></script>
 <script>
 (() => {
@@ -446,7 +446,7 @@ const ACC = {woody:["木質","#8A6A4A"],citrus:["柑橘","#D4B21F"],aromatic:["�
   powdery:["粉感","#B29BC9"],balsamic:["香脂","#9A6B4F"],green:["綠意","#3F9A3A"],fresh:["清新","#5FB4CF"],herbal:["草本","#6E9152"],fruity:["果香","#D2493A"],
   leather:["皮革","#6E4630"],smoky:["煙燻","#757580"],sweet:["甜香","#D8608A"],rose:["玫瑰","#D23C6A"],animalic:["動物","#80603F"],metallic:["金屬","#8C96A3"],
   floral:["花香","#E07BAA"],yellowfloral:["黃色花","#E0B526"],whitefloral:["白花","#C8BFA6"],vanilla:["香草","#D1A876"],lavender:["薰衣草","#8E7CC3"],
-  mineral:["礦物","#7C8B93"],aquatic:["水感","#3B8EB5"],mossy:["苔蘚","#5F6E3A"],
+  mineral:["礦物","#7C8B93"],aquatic:["水感","#3B8EB5"],mossy:["苔蘚","#5F6E3A"],mint:["薄荷","#32987A"],
   vetiver:["岩蘭草","#6B7A3A"],tea:["茶香","#8C8A4E"],spicy:["辛香","#A65A2E"]};
 const LEGACY = ["vetiver","tea","spicy"];
 const FAM = Object.fromEntries(Object.entries(ACC).map(([k,v]) => [k, v[0]]));
@@ -472,6 +472,10 @@ const isWearPeriod = value => value === "day" || value === "night";
 function effectivePeriod(ctx){
   return isWearPeriod(ctx.intent?.period) ? ctx.intent.period : isWearPeriod(ctx.period) ? ctx.period : undefined;
 }
+// 手動或句子指定的時段優先。其餘場合在入夜後也按夜間計分。
+function selectionPeriod(occ, explicit, clockPeriod){
+  return explicit || (isNightOcc(occ) || clockPeriod === "night" ? "night" : "day");
+}
 // 快選取代句子中的時段，不動句子裡的場合、擴散和香調。
 function selectTodayPeriod(ctx, choice){
   if (!Object.hasOwn(PERIOD_CHOICES,choice) || (effectivePeriod(ctx) || "auto") === choice) return ctx;
@@ -485,7 +489,7 @@ function selectTodayPeriod(ctx, choice){
   }
   return next;
 }
-const FRESH = ["citrus","aquatic","green","fresh","freshspicy","aromatic","herbal","tea","mineral"];
+const FRESH = ["citrus","aquatic","green","fresh","freshspicy","aromatic","herbal","tea","mineral","mint"];
 const HEAVY = ["amber","oud","leather","smoky","sweet","vanilla","balsamic","animalic","warmspicy"];
 const AVG_HIGH = [19,20,22,26,29,32,34,33,31,28,25,21]; // 台北各月平均高溫
 const WEEK = "日一二三四五六";
@@ -541,28 +545,44 @@ function readWeatherHash(){
   const rain = m[4] != null ? Math.min(100, parseInt(m[4],10)) : null;
   const d = new Date();
   S.ctx = Object.assign({}, S.ctx, {temp, hum, rain, wet: (rain != null && rain >= 50) || (hum != null && hum >= 90),
-    guessed:false, src:"apple", at:`${pad(d.getHours())}:${pad(d.getMinutes())}`});
+    guessed:false, src:"apple", appleAt:d.getTime(), at:`${pad(d.getHours())}:${pad(d.getMinutes())}`});
   saveCtx(); resetRecommendationChoices();
   return true;
 }
 
-const todayWeather = () => (S.weather && S.weather.date === TODAY) ? S.weather : null;
+const todayWeather = () => {
+  const w = S.weather;
+  if (!w || w.date !== TODAY || (w.generatedAt != null && Date.now()-w.generatedAt > 12*3600000)) return null;
+  // 即使網路斷線或沿用快取，跨小時後也只採用尚未過去的預報。
+  if (w.rows && w.slot !== Math.floor(Date.now()/3600000)) S.weather = forecastPeriods(w);
+  return S.weather;
+};
 function weatherForOcc(w,occ,period){
-  const prefix = period || (isNightOcc(occ) ? "night" : "day");
+  const prefix = !period && w.early ? "early" : selectionPeriod(occ,period,w.clockPeriod);
   const temp = w[prefix+"Feels"];
-  const label = prefix === "night" ? "晚上體感溫度" : "白天體感溫度";
-  // 讓上一版的快取可用到下一次天氣更新。
-  if (!Number.isFinite(w.currentFeels)) return {temp, rain:w.rainProb, humidity:w.humidity, label};
+  const label = prefix === "early" ? "凌晨體感溫度" : prefix === "night" ? "晚上體感溫度" : "白天體感溫度";
   return Number.isFinite(temp)
-    ? {temp, rain:w[prefix+"RainProb"], humidity:w[prefix+"Humidity"], label}
-    : {temp:w.currentFeels, rain:w.currentRainProb, humidity:w.currentHumidity, label:"目前體感溫度"};
+    ? {temp, rain:w[prefix+"RainProb"], humidity:w[prefix+"Humidity"], desc:w[prefix+"Desc"], label}
+    : {temp:w.currentFeels, rain:w.currentRainProb, humidity:w.currentHumidity, desc:w.desc, label:"目前體感溫度",fallback:true};
 }
 function applyWeather(){
   const w = todayWeather();
-  if (!w) return;
+  const hour = new Date().getHours();
+  const clockPeriod = w ? (w.clockPeriod || "day") : (hour < 6 || hour >= 18 ? "night" : "day");
+  if (S.ctx.clockPeriod && S.ctx.clockPeriod !== clockPeriod) resetRecommendationChoices();
+  S.ctx.clockPeriod = clockPeriod;
+  if (S.ctx.src === "apple" && Date.now()-S.ctx.appleAt < 30*60000) return;
+  if (!w) {
+    if (S.weather || S.ctx.src === "apple" || S.ctx.forecastAt) {
+      const fallback = defaultCtx();
+      if (!S.ctx.guessed || S.ctx.wet) resetRecommendationChoices();
+      Object.assign(S.ctx,{temp:fallback.temp,wet:false,guessed:true,src:null,forecastAt:null});
+    }
+    return;
+  }
   const {temp,rain,humidity} = weatherForOcc(w,S.ctx.intent?.occ || S.ctx.occ,effectivePeriod(S.ctx));
-  const next = {temp:Math.round(num(temp,S.ctx.temp)),wet:num(rain,0) >= 50 || num(humidity,0) >= 90,
-    guessed:!Number.isFinite(temp),src:"auto"};
+  const next = {temp:Number.isFinite(temp) ? Math.round(temp) : defaultCtx().temp,wet:num(rain,0) >= 50 || num(humidity,0) >= 90,
+    guessed:!Number.isFinite(temp),src:"auto",forecastAt:w.generatedAt};
   if (next.temp !== S.ctx.temp || next.wet !== S.ctx.wet || next.guessed !== S.ctx.guessed) resetRecommendationChoices();
   S.ctx = {...S.ctx,...next};
 }
@@ -570,7 +590,7 @@ function applyWeather(){
 /* ---------- 資料：存在手機（localStorage），可同步到 Google 雲端硬碟 ---------- */
 // Google Cloud Console →「API 和服務」→「憑證」→ OAuth 用戶端 ID（網頁應用程式）。這個 ID 是公開的，不是密碼。
 const GOOGLE_CLIENT_ID = "288072368244-huo1rnfas2s4rovnab1cs91hc6n6e3lt.apps.googleusercontent.com";
-const USER_FIELDS = ["rating","remaining","remainingBeforeEmpty","memo","row","col","occ","photo","fragranticaRating","own","triedOn"];
+const USER_FIELDS = ["rating","remaining","remainingBeforeEmpty","memo","row","col","occ","occMode","photo","fragranticaRating","own","triedOn"];
 // Fragrantica 完整資料（網站 perfumes.json 的 details，以 Fragrantica 網址 ID 對應）會補進這些欄位
 const DETAIL_FIELDS = ["accords","families","seasons","strength","longevity","votes","notes"];
 const SEASON_DATA_VERSION = 1;
@@ -727,6 +747,9 @@ const Store = {
       // 舊版外部圖片位址不可靠；官方圖為備用，保留自行拍攝的照片。
       if (!/^bottles\/[a-z\d-]+\.(?:jpg|png)$/.test(p.catalogImage || "")) p.catalogImage = match.catalogImage;
       p.aliases = [...new Set([...(p.aliases || []),formerName,match.name,...match.aliases])];
+      // 舊版手動輸入、之後才修復的品項可能從未取得場合建議。
+      // 不改原始勾選值；手動清空會另存 manual，往後也維持中性。
+      if (!p.occ?.length && !p.occMode) p.occMode = "auto";
     }
   },
   // 更新網站附的香水資料並保留個人欄位；跳過已刪除的香水和無須更正的自訂資料。
@@ -817,7 +840,7 @@ function nearestTown(towns, pos){
   }
   return best;
 }
-function buildWeather(loc, place){
+function buildWeather(loc, place, generatedAt = Date.now()){
   const el = name => loc.WeatherElement.find(e => e.ElementName === name)?.Time || [];
   const read = (point, min, max) => {
     const raw = Object.values(point?.ElementValue?.[0] || {})[0];
@@ -825,56 +848,74 @@ function buildWeather(loc, place){
     const value = Number(raw);
     return Number.isFinite(value) && value >= min && value <= max ? value : null;
   };
+  const feelsByTime = new Map(el("體感溫度").map(x => [x.DataTime,read(x,-60,65)]));
+  const humidityByTime = new Map(el("相對濕度").map(x => [x.DataTime,read(x,0,100)]));
+  const midnight = Date.parse(TODAY+"T00:00:00+08:00");
+  const rows = el("溫度").flatMap(x => {
+    const at = Date.parse(x.DataTime), temp = read(x,-60,65);
+    return at >= midnight && at <= midnight+86400000 && temp !== null
+      ? [{at, temp, feels:feelsByTime.get(x.DataTime) ?? temp, humidity:humidityByTime.get(x.DataTime)}]
+      : [];
+  }).sort((a,b) => a.at-b.at);
+  // 23 點後有時只剩下一個整點的預報可用，限定在一小時之內。
+  if (!rows.some(x => x.at >= Math.floor(Date.now()/3600000)*3600000 &&
+      (x.at < midnight+86400000 || x.at-Date.now() <= 3600000))) throw new Error("No remaining temperatures");
+  const rain = el("3小時降雨機率").map(x => ({
+    start:Date.parse(x.StartTime), end:Date.parse(x.EndTime), value:read(x,0,100)
+  })).filter(x => Number.isFinite(x.value));
+  const descriptions = el("天氣現象").map(x => ({
+    start:Date.parse(x.StartTime),end:Date.parse(x.EndTime),desc:x.ElementValue?.[0]?.Weather
+  }));
+  return forecastPeriods({place:`${place.county}${place.town}`,gps:place.gps,source:"中央氣象署",date:TODAY,
+    rows,rain,descriptions,generatedAt,fetchedAt:Date.now(),
+    at:new Date(generatedAt).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Taipei"})});
+}
+function forecastPeriods(w){
+  const {rows,rain,descriptions} = w;
+  const midnight = Date.parse(w.date+"T00:00:00+08:00"), hour = 3600000;
+  const slot = Math.floor(Date.now()/hour), startHour = slot*hour;
+  const hourNow = (startHour-midnight)/hour;
+  const describe = at => descriptions.find(d => d.start <= at && at < d.end)?.desc || "";
   const avg = values => {
     const valid = values.filter(Number.isFinite);
     return valid.length ? valid.reduce((a,b) => a + b,0) / valid.length : null;
   };
-  const feelsByTime = new Map(el("體感溫度").map(x => [x.DataTime,read(x,-60,65)]));
-  const humidityByTime = new Map(el("相對濕度").map(x => [x.DataTime,read(x,0,100)]));
-  const rows = el("溫度").filter(x => x.DataTime?.startsWith(TODAY+"T")).flatMap(x => {
-    const at = Date.parse(x.DataTime), temp = read(x,-60,65);
-    return Number.isFinite(at) && temp !== null
-      ? [{at, temp, feels:feelsByTime.get(x.DataTime) ?? temp, humidity:humidityByTime.get(x.DataTime)}]
-      : [];
-  });
-  if (!rows.length) throw new Error("No temperatures in today's forecast");
-  const rain = el("3小時降雨機率").map(x => ({
-    start:Date.parse(x.StartTime), end:Date.parse(x.EndTime), value:read(x,0,100)
-  })).filter(x => Number.isFinite(x.value));
-  const midnight = Date.parse(TODAY+"T00:00:00+08:00");
-  const hour = 3600000;
   function rainBetween(start,end){
     const values = rain.filter(r => r.start < end && r.end > start).map(r => r.value);
     return values.length ? Math.max(...values) : null;
   }
+  const daily = rows.filter(x => x.at < midnight + 24*hour);
+  const current = rows.find(x => x.at >= startHour && x.at <= startHour + hour);
   function period(from,to){
-    const start = midnight + from*hour, end = midnight + to*hour;
-    const samples = rows.filter(x => x.at >= start && x.at < end);
-    const feels = avg(samples.map(x => x.feels));
-    const humidity = avg(samples.map(x => x.humidity));
+    const start = Math.max(startHour,midnight + from*hour), end = midnight + to*hour;
+    const samples = daily.filter(x => x.at >= start && x.at < end);
+    const feels = avg(samples.map(x => x.feels)), humidity = avg(samples.map(x => x.humidity));
     return {feels:feels === null ? null : Math.round(feels*10)/10,
-      humidity:humidity === null ? null : Math.round(humidity), rainProb:rainBetween(start,end)};
+      humidity:humidity === null ? null : Math.round(humidity), rainProb:start < end ? rainBetween(start,end) : null,
+      desc:samples.length ? describe(samples[0].at) : "",past:start>=end};
   }
-  const now = new Date();
-  const current = rows.reduce((best,row) => Math.abs(row.at-now) < Math.abs(best.at-now) ? row : best);
-  const weatherDescription = el("天氣現象").find(x => Date.parse(x.StartTime) <= current.at &&
-    current.at < Date.parse(x.EndTime))?.ElementValue?.[0]?.Weather;
-  const allDay = period(0,24);
-  const periods = [["早上",6,11],["中午",11,14],["下午",14,18],["晚上",18,24]].map(([label,from,to]) =>
-    Object.assign({label},period(from,to)));
-  const day = period(6,18), night = period(18,24);
-  return {place:`${place.county}${place.town}`, gps:place.gps, source:"中央氣象署", date:TODAY,
-    at:`${pad(now.getHours())}:${pad(now.getMinutes())}`, fetchedAt:now.getTime(),
-    dayFeels:day.feels, dayRainProb:day.rainProb, dayHumidity:day.humidity,
-    nightFeels:night.feels, nightRainProb:night.rainProb, nightHumidity:night.humidity,
-    currentFeels:current.feels, currentRainProb:rainBetween(current.at,current.at+1), currentHumidity:current.humidity,
-    high:Math.max(...rows.map(x => x.temp)), low:Math.min(...rows.map(x => x.temp)),
-    rainProb:allDay.rainProb, humidity:allDay.humidity, desc:weatherDescription || "", periods};
+  const early = hourNow < 6;
+  const windows = [["早上",6,11],["中午",11,14],["下午",14,18],["晚上",18,24]];
+  if (early) windows.unshift(["凌晨",0,6]);
+  const periods = windows.map(([label,from,to]) => ({label,...period(from,to)}));
+  const summary = {...w,slot,early,clockPeriod:early || hourNow>=18 ? "night" : "day",periods,
+    currentFeels:current?.feels ?? null,currentRainProb:rainBetween(startHour,startHour+hour),
+    currentHumidity:current?.humidity ?? null,desc:describe(startHour),
+    high:daily.length ? Math.max(...daily.map(x => x.temp)) : null,
+    low:daily.length ? Math.min(...daily.map(x => x.temp)) : null};
+  for (const [prefix,from,to] of [["early",0,6],["day",6,18],["night",18,24]]) {
+    const p = period(from,to);
+    summary[prefix+"Feels"] = p.feels;
+    summary[prefix+"RainProb"] = p.rainProb;
+    summary[prefix+"Humidity"] = p.humidity;
+    summary[prefix+"Desc"] = p.desc;
+  }
+  return summary;
 }
 const Weather = {
   busy: false,
   async load(force){
-    const c = S.weather;
+    const c = todayWeather();
     if (this.busy) return;
     if (!force && c && c.date === TODAY && c.source === "中央氣象署" && Number.isFinite(c.currentFeels) &&
       Date.now() - num(c.fetchedAt,0) < 30*60e3) return;
@@ -893,12 +934,12 @@ const Weather = {
         throw new Error("Forecast is unavailable or stale");
       const loc = j.locations?.find(x => x.LocationName === place.town);
       if (!loc) throw new Error("Township forecast unavailable");
-      S.weather = buildWeather(loc, place);
-      S.weather.at = new Date(generatedAt).toLocaleTimeString("zh-TW", {
-        hour:"2-digit", minute:"2-digit", hourCycle:"h23", timeZone:"Asia/Taipei"
-      });
+      S.weather = buildWeather(loc, place, generatedAt);
+      const wasApple = force && S.ctx.src === "apple";
+      if (wasApple) delete S.ctx.appleAt;
       lsSet("wx", S.weather);
       applyWeather();
+      if (wasApple) saveCtx();
       if (S.view === "today") renderToday();
       return true;
     } catch {
@@ -1064,6 +1105,32 @@ function suggestOcc(p){
   if (night >= 85 || st >= 4.5) occ.push("night");
   return Object.keys(OCC).filter(k => occ.includes(k));
 }
+function suggestedOccasions(p){
+  if (p.occ?.length || p.occMode === "manual") return [];
+  if (p.families?.length || p.accords?.length || p.seasons) return suggestOcc(p);
+  const families = globalThis.PerfumeEnrichment?.noteFamilies?.(p.notes) || [];
+  return families.length ? suggestOcc({...p,families}) : [];
+}
+function activeOccasions(p){
+  if (p.occ?.length) return p.occ;
+  return p.occMode === "auto" || p.occ == null ? suggestedOccasions(p) : [];
+}
+// 主要香調沿用原本的排名權重。分類或香調文字只補上主表沒有的香材，不重複加減。
+function scentPreference(p){
+  const keys = p.accords?.length ? p.accords.map(([family]) => family) : (p.families || []);
+  const extra = new Set([...(p.families || []),...(globalThis.PerfumeEnrichment?.noteFamilies?.(p.notes) || [])]);
+  const groups = {
+    sweet:["sweet","vanilla"], floral:["floral","rose","whitefloral","yellowfloral","lavender"],
+    spicy:["spicy","freshspicy","softspicy","warmspicy"], woody:["woody","vetiver"]
+  };
+  return family => {
+    if (family === "fresh") return profile(p)?.fresh || (FRESH.some(k => extra.has(k)) ? .5 : 0);
+    const wanted = groups[family] || [family];
+    const index = keys.findIndex(k => wanted.includes(k));
+    if (index >= 0) return 1 / (1 + index*.33);
+    return wanted.some(k => extra.has(k)) ? .5 : 0;
+  };
+}
 // 建議給在記錄前參考。擴散度缺值時用保守的起始量。
 function sprayAdvice(p, ctx){
   const strength = p.strength;
@@ -1104,7 +1171,7 @@ function recommend(today, ctx){
   const intent = ctx.intent;
   if (intent?.occ) ctx = {...ctx,occ:intent.occ};
   const t = ctx.temp, period = effectivePeriod(ctx);
-  const night = period ? period === "night" : isNightOcc(ctx.occ);
+  const night = selectionPeriod(ctx.occ,period,ctx.clockPeriod) === "night";
   const weights = Object.entries(seasonWeights(today, t));
   const totalWeight = weights.reduce((sum,[,weight]) => sum + weight,0);
   const suitability = value => Math.max(0,Math.min(100,num(value,NEUTRAL_SUITABILITY)));
@@ -1149,8 +1216,9 @@ function recommend(today, ctx){
     }
     // 符合場合 +2.5、不符合 −1；還沒設定場合的當中性 +1，才不會因為沒填而幾乎輪不到
     // （符合場合不寫成理由：你已經選了場合，再寫一次是重複的）
-    if (!p.occ?.length) s += 1;
-    else if (p.occ.includes(ctx.occ)) s += 2.5;
+    const occasions = activeOccasions(p);
+    if (!occasions.length) s += 1;
+    else if (occasions.includes(ctx.occ)) s += 2.5;
     else s -= 1;
     if (ctx.occ === "office" && st >= 4.5) s -= 1.5;
     if (["date","night","formal"].includes(ctx.occ) && num(p.longevity,3) >= 4) {
@@ -1165,18 +1233,8 @@ function recommend(today, ctx){
         s += diffusionScore;
         if (diffusionScore > .5) why.push([diffusionScore,intent.diffusion === "low" ? "符合低擴散偏好" : "香氣較有存在感"]);
       }
-      const keys = p.accords?.length ? p.accords.map(([family]) => family) : (p.families || []);
-      if (keys.length && (intent.prefer?.length || intent.avoid?.length)) {
-        const groups = {
-          sweet:["sweet","vanilla"], floral:["floral","rose","whitefloral","yellowfloral","lavender"],
-          spicy:["spicy","freshspicy","softspicy","warmspicy"], woody:["woody","vetiver"]
-        };
-        const share = family => {
-          if (family === "fresh") return profile(p)?.fresh || 0;
-          const wanted = groups[family] || [family];
-          const index = keys.findIndex(k => wanted.includes(k));
-          return index < 0 ? 0 : 1 / (1 + index*.33);
-        };
+      if (intent.prefer?.length || intent.avoid?.length) {
+        const share = scentPreference(p);
         for (const family of intent.prefer || []) {
           const bonus = 2.7*share(family);
           s += bonus;
@@ -1405,19 +1463,20 @@ function emptyState(){
 }
 
 function renderWeather(){
-  const w = todayWeather(), c = S.ctx;
+  const c = S.ctx, w = c.src === "apple" ? null : todayWeather();
   const open = $("#weather-details")?.open ? " open" : "";
   const reading = w ? weatherForOcc(w,c.intent?.occ || c.occ,effectivePeriod(c)) : null;
   const tempLabel = c.guessed ? "估算氣溫" : reading?.label || "氣溫";
   const percent = value => Number.isFinite(value) ? value+"%" : "—";
   // 收起時就看得到：溫度 · 天氣 · 降雨機率 · 鄉鎮
   const town = w ? String(w.place).replace(/^.{2,3}[縣市](?=.)/, "") : c.src === "apple" ? "Apple 天氣" : "台北氣溫估計";
-  const brief = w ? [w.desc, Number.isFinite(reading.rain) ? `降雨 ${reading.rain}%` : ""].filter(Boolean).join(" · ") : "";
+  const brief = w ? [reading.desc, Number.isFinite(reading.rain) ? `降雨 ${reading.rain}%` : ""].filter(Boolean).join(" · ") :
+    c.src === "apple" && Number.isFinite(c.rain) ? `降雨 ${c.rain}%` : "";
   return `<details class="disclosure" id="weather-details"${open}>
     <summary class="weather-summary"><output aria-label="${tempLabel}">${c.temp}°C</output>
       ${brief ? `<span class="wx-brief">${esc(brief)}</span>` : ""}
       <span class="location">${w && w.gps ? "📍" : ""}${esc(town)}</span>
-      ${w && c.wet ? '<span class="weather-risk">雨濕</span>' : ""}
+      ${c.wet ? '<span class="weather-risk">雨濕</span>' : ""}
     </summary>
     <div class="weather-info">
       ${w ? `<div class="small">推薦採用${tempLabel} · 濕度 ${percent(reading.humidity)} · 今日 ${num(w.low,"?")}–${num(w.high,"?")}°C</div>
@@ -1465,11 +1524,11 @@ function renderPeriodPicker(ctx){
   const period = effectivePeriod(ctx), w = todayWeather();
   const chips = Object.entries(PERIOD_CHOICES).map(([key,label]) =>
     `<button type="button" class="chip" data-act="period" data-v="${key}" aria-pressed="${(period || "auto") === key}">${label}</button>`).join("");
-  const forecastPeriod = period || (isNightOcc(ctx.occ) ? "night" : "day");
-  const missing = !Number.isFinite(w?.[forecastPeriod+"Feels"]);
+  const reading = w && weatherForOcc(w,ctx.occ,period);
   let notice = "";
-  if (missing) notice = Number.isFinite(w?.currentFeels) ? "沒有這個時段的預報，暫用目前體感。" :
-    "尚未取得時段預報，暫沿用上方氣溫。";
+  if (ctx.src === "apple") notice = "採用 iPhone 捷徑帶入的天氣。";
+  else if (!reading || !Number.isFinite(reading.temp)) notice = "尚未取得時段預報，暫沿用上方氣溫。";
+  else if (reading.fallback) notice = "這個時段已過或沒有預報，天氣暫用目前體感。";
   return `<div class="period-picker" role="group" aria-label="選香時段">
     <span class="small muted" aria-hidden="true">選香時段</span>${chips}
     <p class="small muted" ${notice ? '' : 'hidden'}>${notice}</p>
@@ -1820,8 +1879,9 @@ function renderPrefs(){
         <div>・依體感溫度參考季節適用度，春秋比重隨日期逐步調整，缺少資料維持中性</div>
         <div>・體感超過 28°C，厚重香調會逐步扣分，擴散越強扣越多；用月均溫估算時不扣這項</div>
         <div>・依選香時段判斷雨濕，清爽香調加分、厚重香調扣分</div>
-        <div>・時段選「自動」時，約會、夜晚聚會用晚上預報，其餘場合用白天預報；也可直接在今日頁切換</div>
-        <div>・符合今天的場合加分、不符合扣分，沒設定場合的算中性；上班時太濃的扣分</div>
+        <div>・自動選香會在 18 點切到晚上，凌晨 6 點前也按夜間計分。白天約會或夜晚聚會預先採用晚上預報，其他場合採用剩餘白天預報。可手動指定時段。</div>
+        <div>・符合場合加分，上班時擴散太強會扣分。新增或補齊資料後會依香調建議場合，手動取消全部場合則維持中性。</div>
+        <div>・一句話選香會比對主要香調、香調分類和前中後調。只在分類或香材中出現的偏好採半權重，同一香調只算一次。</div>
         <div>・你的評分也會影響推薦，分數每天會有小幅變化</div>
         <div>・已用完、願望清單、試香紀錄的香水不會推薦</div>
       </div>
@@ -1990,6 +2050,7 @@ function similarOwned(p){
 }
 function detailSheet(id){
   const p = byId(id); if (!p) return;
+  const occasions = activeOccasions(p);
   const {last, count} = lastWorn(null);
   const todayCount = wearsOn(TODAY).filter(w => w.perfumeId === id).length;
   const score = communityScore(p);
@@ -2051,7 +2112,7 @@ function detailSheet(id){
       <div class="profile-body">
         <dl class="kv">
           ${Number.isFinite(p.tMin) && Number.isFinite(p.tMax) ? `<dt>舒適溫度</dt><dd class="mono">${p.tMin}–${p.tMax}°C</dd>` : ""}
-          <dt>場合</dt><dd>${(p.occ||[]).map(o => esc(OCC[o]||o)).join("、") || "—"}</dd>
+          <dt>場合</dt><dd>${occasions.map(o => esc(OCC[o]||o)).join("、") || "未指定"}${!p.occ?.length && occasions.length ? "（自動建議）" : ""}</dd>
           ${isOwned(p) ? "" : `<dt>擴散 / 持久</dt><dd><span class="mono">${num(p.strength,"未評估")} / ${num(p.longevity,"未評估")}</span></dd>`}
           ${p.votes ? `<dt>分數來源</dt><dd class="small">擴散、持久度依 Fragrantica 網友投票換算，滿分 5</dd>` : ""}
           ${isOwned(p) ? `<dt>使用</dt><dd>噴過 ${count[id]||0} 天 · 上次 ${esc(sinceText(last[id]))}</dd>` : ""}
@@ -2642,12 +2703,13 @@ function editSheet(id,draft=null){
     Object.fromEntries(catalogFields.filter(key => draft && key in draft).map(key => [key,draft[key]]))
   );
   if (!p) return;
-  // 新增時，有香調或季節資料就先依香調預選場合
-  const autoOcc = !id && !p.occ?.length && !!(p.families?.length || p.seasons);
-  if (autoOcc) p.occ = suggestOcc(p);
+  // 預選值僅供表單使用，關閉不儲存時不更動原始紀錄。
+  const formOcc = id || p.occ?.length ? activeOccasions(p) : suggestedOccasions(p);
+  const autoOcc = !p.occ?.length && formOcc.length > 0;
+  const availableSuggestion = id && !formOcc.length ? suggestedOccasions({...p,occMode:"auto"}) : [];
   const lookupEdition = !!(id || draft?.conc);
   const tog = (act, map, sel) => Object.entries(map).map(([k,v]) => `<button type="button" class="chip" data-act="${act}" data-v="${k}" aria-pressed="${(sel||[]).includes(k)}">${v}</button>`).join("");
-  const accSel = (p.accords && p.accords.length) ? p.accords.map(a => a[0]) : (p.families || []);
+  const accSel = [...new Set([...(p.accords || []).map(a => a[0]),...(p.families || [])])];
   const seaSel = p.seasons ? Object.keys(SEASON).filter(k => num(p.seasons[k],0) >= 70) : [];
   const concentrations = [...new Set(["", "EDT", "EDP", "Parfum", "Extrait", "EDC", p.conc || ""])];
   const notes = splitNotes(p.notes);
@@ -2697,7 +2759,11 @@ function editSheet(id,draft=null){
         <summary>推薦偏好與備註</summary>
         <div class="form-section">
           <div class="field"><span class="label">適合季節與時段</span><div class="chips" id="f-sea">${tog("fsea", SEASON, seaSel)}</div></div>
-          <div class="field"><span class="label">適合場合${autoOcc ? "（已依香調先選好，可以再調整）" : ""}</span><div class="chips" id="f-occ">${tog("focc", OCC, p.occ)}</div></div>
+          <div class="field"><span class="label">適合場合${autoOcc ? "（已依香調先選好，可以再調整）" : ""}</span>
+            <div class="chips" id="f-occ">${tog("focc", OCC, formOcc)}</div>
+            ${availableSuggestion.length ? `<button type="button" class="chip" id="suggest-occ">套用建議：${availableSuggestion.map(k => OCC[k]).join("、")}</button>` : ""}
+            <span class="small muted">手動取消所有場合後，選香時不偏向特定場合。</span>
+          </div>
           <div class="grid2">
             <div class="field"><label for="f-str">擴散度 1–5</label><input id="f-str" type="number" step="0.5" min="1" max="5" value="${esc(p.strength)}"></div>
             <div class="field"><label for="f-lon">持久度 1–5</label><input id="f-lon" type="number" step="0.5" min="1" max="5" value="${esc(p.longevity)}"></div>
@@ -2716,6 +2782,12 @@ function editSheet(id,draft=null){
   let pending = null;
   const formIsOpen = () => form.isConnected && !$("#sheet").hidden;
   const editedFields = new Set();
+  form.querySelector("#suggest-occ")?.addEventListener("click",e => {
+    for (const chip of form.querySelectorAll("#f-occ [data-v]"))
+      chip.setAttribute("aria-pressed",String(availableSuggestion.includes(chip.dataset.v)));
+    editedFields.add("f-occ");
+    e.currentTarget.hidden = true;
+  });
   let codexResolved = !!draft?.codexResolved;
   const acceptDraft = (profile,explicit,fromCodex=false) => {
     if (p.conc && versionKey(profile) !== originalKey) {
@@ -2761,9 +2833,9 @@ function editSheet(id,draft=null){
     v("#f-lon",p.longevity);
     const notes = splitNotes(p.notes);
     for (const [key] of NOTE_FIELDS) v("#f-note-"+key,notes[key]);
-    chips("#f-fam",p.accords?.length ? p.accords.map(([key]) => key) : p.families || []);
+    chips("#f-fam",[...(p.accords || []).map(([key]) => key),...(p.families || [])]);
     chips("#f-sea",Object.keys(p.seasons || {}).filter(key => p.seasons[key] >= NEUTRAL_SUITABILITY));
-    chips("#f-occ",p.occ?.length ? p.occ : suggestOcc(p));
+    chips("#f-occ",p.occ?.length ? p.occ : suggestedOccasions(p));
     updateDuplicate(identity());
     if (fromCodex) codexResolved = true;
     return true;
@@ -2861,13 +2933,13 @@ function editSheet(id,draft=null){
         updateDuplicate(requested);
         return;
       }
-      await submitForm(p,version,pendingCodex() || (codexResolved && !changed ? false : null));
+      await submitForm(p,version,pendingCodex() || (codexResolved && !changed ? false : null),editedFields);
     } finally {
       submit.disabled = false;
     }
   });
 }
-async function submitForm(orig,version,codexJob=null){
+async function submitForm(orig,version,codexJob=null,editedFields=new Set()){
   const v = id => $(id).value.trim();
   const n = id => { const value = $(id).valueAsNumber; return Number.isFinite(value) ? value : null; };
   const picked = sel => [...document.querySelectorAll(sel+" .chip[aria-pressed='true']")].map(b => b.dataset.v);
@@ -2878,9 +2950,8 @@ async function submitForm(orig,version,codexJob=null){
   const oldAccords = orig.accords || [];
   const keptAccords = oldAccords.filter(([key]) => selected.includes(key));
   const weightedKeys = oldAccords.map(([key]) => key);
-  const families = oldAccords.length
-    ? [...keptAccords.map(([key]) => key), ...selected.filter(key => !weightedKeys.includes(key))].slice(0,3)
-    : selected;
+  const families = !editedFields.has("f-fam") && orig.families?.length ? orig.families :
+    oldAccords.length ? [...keptAccords.map(([key]) => key).slice(0,3), ...selected.filter(key => !weightedKeys.includes(key))] : selected;
   // 只更新使用者變更勾選狀態的季節或時段。
   const seaOn = new Set(picked("#f-sea")), seasons = {...orig.seasons};
   for (const key of Object.keys(SEASON)) {
@@ -2895,6 +2966,12 @@ async function submitForm(orig,version,codexJob=null){
     seasonDataVersion:SEASON_DATA_VERSION, occ:picked("#f-occ"),
     strength:n("#f-str"), longevity:n("#f-lon"), fragranticaRating:n("#f-score"),
     memo:v("#f-memo"), source:v("#f-src")});
+  if (editedFields.has("f-occ")) p.occMode = "manual";
+  else if (!orig.occ?.length && (!orig.id || orig.occMode === "auto" || orig.occ == null)) {
+    // 儲存後才出現的香調也能參與推薦，日後更新資料時繼續重新計算。
+    p.occMode = "auto";
+    p.occ = [];
+  }
   const own = document.querySelector("#f-own .chip[aria-pressed='true']")?.dataset.v || "";
   if (own) { p.own = own; if (own === "tried") p.triedOn = $("#f-tried").value || TODAY; else delete p.triedOn; }
   else { delete p.own; delete p.triedOn; }
@@ -3451,7 +3528,7 @@ sheet.addEventListener("touchcancel", resetSheetSwipe, {passive:true});
 
 function route(){
   if (readWeatherHash()) { S.view = "today"; closeSheet(); render(); toast(`已帶入 Apple 天氣：${S.ctx.temp}°C`); try { location.replace("#today"); } catch {} return; }
-  const h = location.hash.slice(1); S.view = VIEWS.includes(h) ? h : "today"; closeSheet(); render(); window.scrollTo(0,0);
+  const h = location.hash.slice(1); S.view = VIEWS.includes(h) ? h : "today"; if (S.view === "today") applyWeather(); closeSheet(); render(); window.scrollTo(0,0);
 }
 window.addEventListener("hashchange", route);
 
@@ -3477,15 +3554,39 @@ async function checkUpdate(){
   } catch {}
 }
 
-S.weather = lsGet("wx"); applyWeather();
+S.weather = lsGet("wx");
+// 舊版只有全日平均，不能用來推算剩餘時段。
+if (!S.weather?.rows || !Number.isFinite(S.weather.generatedAt)) S.weather = null;
+if (!S.weather && S.ctx.src === "auto") Object.assign(S.ctx,{temp:defaultCtx().temp,wet:false,guessed:true,src:null});
+applyWeather();
 checkUpdate();
 route();
 Store.init().then(() => Weather.load());
 Sync.init();
+let lastWeatherSlot = Math.floor(Date.now()/3600000);
+function refreshContext(){
+  const slot = Math.floor(Date.now()/3600000);
+  const expired = S.ctx.src === "auto" && !todayWeather() ||
+    S.ctx.src === "apple" && Date.now()-S.ctx.appleAt >= 30*60000;
+  if (slot !== lastWeatherSlot || expired) {
+    lastWeatherSlot = slot;
+    applyWeather();
+    if (S.view === "today") renderToday();
+  }
+}
+// 在今日頁跨過整點，或從背景切回時，先用本機逐時資料重算。
+setInterval(() => {
+  if (document.visibilityState !== "visible" || S.view !== "today" || document.activeElement?.id === "intent-input") return;
+  if (ymd(new Date()) !== TODAY) { if ($("#sheet").hidden) location.reload(); return; }
+  const changed = lastWeatherSlot !== Math.floor(Date.now()/3600000);
+  refreshContext();
+  if (changed) Weather.load();
+},60000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   if (ymd(new Date()) !== TODAY) { location.reload(); return; } // 隔天回到 App 就重新整理
   checkUpdate();
+  refreshContext();
   Weather.load();
   if (Sync.valid() && Sync.dirty) Sync.run();
 });

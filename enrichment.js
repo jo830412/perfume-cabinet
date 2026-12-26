@@ -35,13 +35,35 @@
     woody:"木質|木頭|木香", citrus:"柑橘|佛手柑|葡萄柚|檸檬", fresh:"清爽|清新|乾淨", aquatic:"水生|水感|海洋|海風",
     sweet:"甜|美食調|焦糖", amber:"琥珀", musky:"麝香", floral:"花香|花味|花調", powdery:"粉感|粉味", green:"綠意|綠葉|青草",
     smoky:"煙燻|煙味|菸草", oud:"沉香|烏木", leather:"皮革", rose:"玫瑰", vanilla:"香草|香莢蘭", fruity:"果香|水果|果味",
-    herbal:"草本", vetiver:"岩蘭草", tea:"茶香|茶味", spicy:"辛香|辛辣", balsamic:"焚香|乳香|香脂"
+    herbal:"草本", vetiver:"岩蘭草", tea:"茶香|茶味|綠茶|紅茶|烏龍茶|白茶", spicy:"辛香|辛辣", balsamic:"焚香|乳香|香脂",
+    mint:"薄荷|綠薄荷|胡椒薄荷|mint", whitefloral:"白花|茉莉|橙花|晚香玉", lavender:"薰衣草"
   };
+  // 只掃描香調文字，避免品名和心得被當成香材。相同香材在不同層次只計一次。
+  const noteAliases = {
+    mint:/薄荷|\b(?:mint|peppermint|spearmint)\b/i, rose:/玫瑰(?!木|氧化物)|薔薇|\broses?\b/i,
+    citrus:/香檸檬|苦橙(?!葉|花)|香櫞|柳橙|橘子|萊姆|柚子|\b(?:lemon|bergamot|grapefruit)\b/i,
+    woody:/雪松|檀香|愈創木|樺木|紫檀|柏木|杉木|玫瑰木|\b(?:cedar(?:wood)?|sandalwood)\b/i,
+    vanilla:/香草|香莢蘭|\bvanilla\b/i, musky:/麝香|\bmusk\b/i, amber:/琥珀|\bamber\b/i,
+    floral:/鳶尾|天竺葵|紫羅蘭(?!葉)|牡丹|桂花/, whitefloral:/茉莉|橙花|晚香玉|\b(?:jasmine|neroli)\b/i,
+    spicy:/肉桂|胡椒(?!薄荷)|小豆蔻|生薑|肉豆蔻|八角/, fruity:/鳳梨|梨子|蘋果|黑醋栗(?!芽|葉)|荔枝|蜜桃/,
+    herbal:/鼠尾草|迷迭香|紫蘇|艾蒿/, sweet:/甜香|糖漿|蜂蜜|焦糖|美食調/,
+    tea:/茶葉|\btea\b/i, vetiver:/香根草|\bvetiver\b/i, oud:/\boud\b/i, leather:/\bleather\b/i
+  };
+  const notePatterns = Object.entries(scentTerms).map(([family,words]) => {
+    const extra = noteAliases[family];
+    return [family,["rose","mint","sweet"].includes(family) ? extra :
+      new RegExp(extra ? words+"|"+extra.source : words,"iu")];
+  });
+  function noteFamilies(notes){
+    const text = normalize(notes || "").replace(/(?:無(?!花果)|不含|沒有)(?:任何)?[^、，。｜|,]*/gu,"");
+    if (!text) return [];
+    return notePatterns.filter(([,pattern]) => pattern.test(text)).map(([key]) => key);
+  }
   const matchMood = /(不要|不想要?|不喜歡|不愛|不偏好|避免|排除|別|拒絕|少一點|怕|無)(?:有|太|過於|很|那種|偏|一點|很重的)*/u;
   const neutral = /^(?:都可以|不限|無所謂|皆可|也行|沒差)/u;
   function parseIntent(text) {
-    const input = normalize(text).slice(0,180);
-    const clauses = input.split(/[，。！？,.!?；;]|不過|但是|(?=但)/u).filter(Boolean);
+    const input = normalize(text).slice(0,180).replace(/特別/gu,"特意");
+    const clauses = input.split(/[，。！？,.!?；;]|不過|但是|(?=但)|(?:還|又|也)(?=想要?|希望|要|喜歡)/u).filter(Boolean);
     const positive = clauses.map(clause => clause.split(/不是|並非|不要|不想|不喜歡|別|避免|排除/u)[0]).join(" ");
     const found = {};
     const day = /白天|早上|上午|中午|下午|今早/u.test(positive);
@@ -54,10 +76,10 @@
     const occ = explicitOcc.length === 1 ? explicitOcc[0][0] :
       classify(positive,["office","casual","date","formal","sport","night"]);
     if (occ) found.occ = occ;
-    const diffusion = /(?:不要|不想要?|別|避免|怕)(?:太|過於|那麼)?(?:濃|重|強|明顯|高調|刺鼻|有存在感)|(?:不要|別)太香|不想讓.{0,12}聞到/u.test(input) ? "low" :
-      /(?:不要|不想要?|別)(?:太|過於)?(?:淡|弱|低調|貼膚)/u.test(input) ? "high" :
-        /低調|貼膚|淡淡|輕一點/u.test(positive) ? "low" :
-          /有存在感|擴散強/u.test(positive) ? "high" : classify(positive,["low","high"]);
+    const diffusion = /(?:不要|不想要?|別|避免|怕)(?:擴散度?)?(?:太|過於|那麼)?(?:濃|重|強|高|明顯|刺鼻|有存在感)|(?:不要|別)太香|不想讓.{0,12}聞到/u.test(input) ? "low" :
+      /(?:不要|不想要?|別)(?:擴散度?)?(?:太|過於)?(?:淡|弱|低|貼膚)/u.test(input) ? "high" :
+        /低調|貼膚|淡淡|輕一點|[低弱]擴散|擴散度?(?:偏|較|要)?[低弱小]/u.test(positive) ? "low" :
+          /有存在感|[高強]擴散|擴散度?(?:偏|較|要)?[強高大]/u.test(positive) ? "high" : classify(positive,["low","high"]);
     if (diffusion) found.diffusion = diffusion;
     const preferences = new Map();
     const terms = new RegExp(Object.values(scentTerms).join("|"),"gu");
@@ -65,11 +87,12 @@
       let cursor = 0, priorNegative = false;
       for (const match of clause.matchAll(terms)) {
         const term = match[0], family = Object.keys(scentTerms).find(key => scentTerms[key].split("|").includes(term));
-        const lead = clause.slice(cursor,match.index);
+        const lead = clause.slice(cursor,match.index).replace(/(?:不想要?|不要|別|避免|怕)(?:太|過於)?(?:濃|重|強|淡|明顯|刺鼻|高調|低調)/gu,"");
         const tail = clause.slice(match.index+term.length);
         cursor = match.index+term.length;
-        if (neutral.test(tail) || /[不無](?:要|有)?太?$/u.test(lead) && !matchMood.test(lead)) continue;
-        const negative = matchMood.test(lead) || /^(?:不要|太重就不要|少一點)/u.test(tail) ||
+        if (neutral.test(tail) || /(?:不是|並非)$/u.test(lead)) continue;
+        const negative = matchMood.test(lead) || /不(?:太|那麼|過於)?$/u.test(lead) ||
+          /^(?:不要(?:了|的)?$|太重就不要|少一點)/u.test(tail) ||
           (priorNegative && /^(?:[、\s]|或是?|以及|跟|和|及)*$/u.test(lead));
         preferences.set(family,!negative);
         priorNegative = negative;
@@ -113,7 +136,7 @@
     return true;
   }
 
-  const features = {parseIntent,exactChoice,removeBottleBackground};
+  const features = {parseIntent,noteFamilies,exactChoice,removeBottleBackground};
   if (typeof module !== "undefined" && module.exports) module.exports = features;
   else globalThis.PerfumeEnrichment = features;
 })();
