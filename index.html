@@ -592,6 +592,31 @@ function normalizeLegacySeasons(p){
   const known = Object.fromEntries(Object.entries(seasons).filter(([key]) => !defaults.includes(key)));
   return {...p,seasons:Object.keys(known).length ? known : undefined,seasonDataVersion:SEASON_DATA_VERSION};
 }
+// 僅提供公開香水資料，現有收藏與個人欄位沿用原本的儲存機制。
+function withPublicProfiles(b){
+  const id = "43531";
+  const item = b.variants?.find(p => p.catalogImage === "bottles/you-edp.png" && p.conc === "EDP");
+  if (!item || b.details?.[id]) return b;
+  const entry = {
+    ...item,
+    aliases:[...new Set([...(item.aliases || []),"像你這樣的人淡香精","如你之人"])],
+    source:"https://www.fragrantica.asia/perfume/Etat-Libre-d-Orange/You-Or-Someone-Like-You-43531.html",
+    families:["green","aromatic","freshspicy","citrus","rose"],
+    notes:"前調：薄荷、葡萄柚、佛手柑、八角｜中調：綠葉、黑醋栗葉、玫瑰、Hedione｜後調：白麝香｜整體香調：品牌以薄荷、檸檬、玫瑰和青草描述這款香氣。"
+  };
+  const details = {
+    ver:"2026-12-26-yosly-edp", rating:4.07, fillMissingOnly:true,
+    previousNotes:["整體香調：薄荷、檸檬、玫瑰、青草"],
+    notes:entry.notes, families:entry.families,
+    accords:[["green",100],["aromatic",70],["freshspicy",56],["citrus",55],["softspicy",41]],
+    seasons:{winter:6,spring:87,summer:100,fall:12,day:87,night:10},
+    strength:2.5, longevity:3,
+    votes:{longevity:"差 119 弱 542 中度 2.3k 持久 629 非常持久 71",sillage:"柔和 690 中度 2.5k 厚重 375 強大 123"},
+    bottleImage:{path:item.catalogImage,source:item.catalogSource}
+  };
+  return {...b, variants:b.variants.map(p => p === item ? entry : p),
+    ratings:{...b.ratings,[id]:details.rating},details:{...b.details,[id]:details}};
+}
 const Store = {
   bundle: null,
   data: {perfumes:{}, wears:{}},
@@ -599,7 +624,8 @@ const Store = {
     const saved = lsGet(LKEY);
     if (saved) this.data = this.normalize(saved);
     try {
-      const b = await fetch("perfumes.json", {cache:"no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); });
+      const bundleUrl = isDevBuild ? "perfumes.json" : "perfumes.json?v=" + encodeURIComponent(APP_VERSION);
+      const b = await fetch(bundleUrl, {cache:"no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); });
       this.mergeBundle(b);
     } catch { if (!Object.keys(this.data.perfumes).length) showStatus("讀不到香水資料，請確認網路後重新打開。"); }
     S.mode = "local";
@@ -616,9 +642,9 @@ const Store = {
     return d;
   },
   // 網站有新版的 Fragrantica 資料就更新。
-  applyDetails(b){
+  applyDetails(b, records = Object.values(this.data.perfumes)){
     const details = b?.details || {};
-    for (const p of Object.values(this.data.perfumes)) {
+    for (const p of records) {
       const fid = !p.del && fragranticaId(p.source), det = fid && details[fid];
       const correction = fid && b?.officialNotes?.[fid];
       // 只替換舊的內建香調文字；保留自訂筆記、評分和紀錄。
@@ -628,11 +654,21 @@ const Store = {
       }
       if (!det || p.detailsVer === det.ver) continue;
       for (const key of DETAIL_FIELDS) {
+        if (det.fillMissingOnly) {
+          const value = p[key];
+          if (key === "seasons" && det.seasons) {
+            p.seasons = {...det.seasons,...value};
+            continue;
+          }
+          if (value != null && value !== "" && !(Array.isArray(value) && !value.length) &&
+              !(key === "notes" && det.previousNotes?.includes(value))) continue;
+        }
         if (det[key] != null && !(hasCorrection && key === "notes")) p[key] = det[key];
       }
-      if (Number.isFinite(det.rating)) p.fragranticaRating = det.rating;
+      if (Number.isFinite(det.rating) && (!det.fillMissingOnly || !Number.isFinite(p.fragranticaRating))) p.fragranticaRating = det.rating;
       p.detailsVer = det.ver;
-      p.t = Date.now();
+      // 只補網站資料時，不讓舊裝置的同步時間蓋過使用者最近的修改。
+      if (!det.fillMissingOnly) p.t = Date.now();
     }
   },
   // 願望清單的欄位依確認的版本補齊，有新版官方資料時更新一次。
@@ -674,11 +710,11 @@ const Store = {
     }
   },
   // 對新增的已確認版本，只補既有紀錄缺少的欄位，不改個人資料、ID 或時間戳。
-  fillNewCatalogDetails(b){
-    for (const p of Object.values(this.data.perfumes)) {
+  fillNewCatalogDetails(b, records = Object.values(this.data.perfumes)){
+    for (const p of records) {
       const match = !p.del && newCatalogMatch(p,b);
       if (!match) continue;
-      for (const key of ["conc","notes","families","catalogSource","catalogImage"]) {
+      for (const key of ["conc","notes","families","source","catalogSource","catalogImage"]) {
         const value = p[key];
         if ((value == null || value === "" || (Array.isArray(value) && !value.length)) && match[key] != null) p[key] = match[key];
       }
@@ -695,6 +731,7 @@ const Store = {
   },
   // 更新網站附的香水資料並保留個人欄位；跳過已刪除的香水和無須更正的自訂資料。
   mergeBundle(b){
+    b = withPublicProfiles(b);
     this.bundle = b;
     const ver = String(b.version || "1");
     for (const p of (b.perfumes || [])) {
@@ -711,9 +748,10 @@ const Store = {
       this.data.perfumes[p.id] = Object.assign({}, p, keep, {b:ver, t: cur ? cur.t : 0});
       if (cur && !cur.b) delete this.data.perfumes[p.id].b;
     }
+    // 先辨識手動貼上的品名，才能在同一次開啟用來源 ID 取得完整資料。
+    this.fillNewCatalogDetails(b);
     this.applyDetails(b);
     this.fillWishlistDetails(b);
-    this.fillNewCatalogDetails(b);
   },
   // 每筆資料各自比修改時間，新的贏
   merge(remote){
@@ -734,7 +772,18 @@ const Store = {
     render();
     if (sync) Sync.schedule();
   },
-  async savePerfume(p, edited){ const r = Object.assign({}, p, {t:Date.now()}); if (edited) delete r.b; this.data.perfumes[p.id] = r; this.save(); },
+  async savePerfume(p, edited){
+    const r = {...p,t:Date.now()};
+    if (edited) {
+      delete r.b;
+      if (this.bundle) {
+        this.fillNewCatalogDetails(this.bundle,[r]);
+        this.applyDetails(this.bundle,[r]);
+      }
+    }
+    this.data.perfumes[r.id] = r;
+    this.save();
+  },
   async deletePerfume(id){ this.data.perfumes[id] = {id, del:true, t:Date.now()}; this.save(); },
   async addWear(w){ const id = `${w.date}-${Date.now().toString(36)}`; this.data.wears[id] = Object.assign({}, w, {id, t:Date.now()}); this.save(); return id; },
   async updateWear(id, patch){ const cur = this.data.wears[id]; if (!cur) return; this.data.wears[id] = Object.assign({}, cur, patch, {id, t:Date.now()}); this.save(); },
@@ -2270,9 +2319,12 @@ function newCatalogMatch(p,b=Store.bundle){
   if (!p?.name) return null;
   const brand = repairNameKey(p.brand), title = repairNameKey(p.name);
   const explicit = searchText(p.conc);
-  const suffix = searchText(p.name).match(VERSION_SUFFIX)?.[1] || (/淡香水$/.test(p.name) ? "edt" : /淡香精$/.test(p.name) ? "edp" : "");
+  const titleText = searchText(p.name);
+  const suffix = titleText.match(VERSION_SUFFIX)?.[1] || (/淡香水$/.test(titleText) ? "edt" : /淡香精$/.test(titleText) ? "edp" : "");
   const conc = explicit === "淡香精" ? "edp" : explicit === "淡香水" ? "edt" : catalogConc(p.conc || suffix);
+  if (suffix && catalogConc(suffix) !== conc) return null;
   const entries = (b?.variants || []).filter(v => v.autoFillMissing &&
+    (!v.source || !p.source || fragranticaId(v.source) === fragranticaId(p.source)) &&
     (!conc || catalogConc(v.conc) === conc) &&
     (repairTitleMatch(p,v) || (repairBrandKeys(v).includes(brand) && [v.name,...v.aliases].some(n => repairNameKey(n) === title))));
   return entries.length === 1 ? entries[0] : null;
@@ -2405,7 +2457,7 @@ function wireCodexLookup(form,formIsOpen,identity,acceptDraft){
 }
 function matchingBottle(p){
   if (!p.brand || !p.name) return null;
-  const key = bottle => versionKey(Object.assign({},bottle,{brand:remoteCatalogQuery(bottle.brand)}));
+  const key = bottle => versionKey(newCatalogMatch(bottle) || {...bottle,brand:remoteCatalogQuery(bottle.brand)});
   const requested = key(p);
   const source = fragranticaId(p.source);
   const conc = catalogConc(p.conc);
@@ -2853,10 +2905,7 @@ async function submitForm(orig,version,codexJob=null){
     delete p.bottleCutout;
   }
   const message = orig.id ? "已儲存" : own === "wish" ? "已加入願望清單" : own === "tried" ? "已加入試香紀錄" : "已新增香水";
-  await act(async () => {
-    await Store.savePerfume(p, true);
-    if (Store.bundle?.details?.[fragranticaId(p.source)]) { Store.applyDetails(Store.bundle); Store.save(); }
-  }, message);
+  await act(() => Store.savePerfume(p, true), message);
   detailSheet(id);
   if (!orig.id || version || p.source !== orig.source) {
     void enrichSavedPerfume(id).then(() => enrichBottlePhoto(id));
