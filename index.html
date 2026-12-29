@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>我的香水櫃</title>
-<meta name="theme-color" content="#ECEEF3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10121A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f4ed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131312" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="香水櫃">
@@ -19,24 +19,25 @@
 <style>
 /* Layout: one-column phone app — context strip, hero pick, shelf grid mirroring the physical 5×4 cabinet, fixed tab bar */
 :root{
-  --bg:#ECEEF3; --surface:#FFFFFF; --surface-2:#E1E4EC; --ink:#161925; --muted:#5B6174; --line:#D0D4DF;
-  --accent:#2C4677; --accent-ink:#FFFFFF; --accent-soft:#DCE3F2; --amber:#895015; --danger:#A23A3A;
+  color-scheme:light;--bg:#f7f4ed;--surface:#fffefb;--surface-2:#f1ede4;--ink:#26231e;--muted:#6e6659;--line:#e5dece;
+  --accent:#795322;--accent-ink:#fff;--accent-soft:#f2e7d2;--amber:#94621b;--danger:#a63e38;
+  --button:#31291e;--button-ink:#fff3d6;--teal:#267367;
   --f-citrus:#C9A227; --f-aquatic:#3B8EB5; --f-green:#5E8C4A; --f-woody:#8A6A4A; --f-vetiver:#6B7A3A;
   --f-leather:#6E4630; --f-smoky:#6F6F78; --f-amber:#B9742A; --f-floral:#C2667E; --f-powdery:#9C88B8;
   --f-oud:#7A4766; --f-tea:#8C8A4E; --f-fruity:#C2533F; --f-spicy:#A65A2E;
   --font-body:"DM Sans","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
-  --r:14px; --nav-h:64px;
-  /* 木頭層架 */
-  --cabinet-back:#E9E1D6; --cabinet-frame:#8B5E3C; --wood:#A8744A; --wood-hi:#C99A6B; --wood-lo:#7A4F2E; --shelf-shadow:rgba(60,35,15,.35);
+  --r:18px; --nav-h:64px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#10121A; --surface:#1A1D28; --surface-2:#252937; --ink:#E8EAF2; --muted:#9AA0B5; --line:#2F3446;
-  --accent:#93ABE2; --accent-ink:#0E1322; --accent-soft:#25304A; --amber:#E2A65C; --danger:#E07C7C; color-scheme:dark;
-  --cabinet-back:#241E1A; --cabinet-frame:#5A3B24; --wood:#7E5534; --wood-hi:#A1764F; --wood-lo:#553620; --shelf-shadow:rgba(0,0,0,.55)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#131312;--surface:#201f1c;--surface-2:#302d28;--ink:#faf4e8;--muted:#c1b9a9;--line:#423e35;
+  --accent:#e5c184;--accent-ink:#231d15;--accent-soft:#393024;--amber:#f2c36d;--danger:#ff9d93;color-scheme:dark;
+  --button:#e5c184;--button-ink:#211d17;--teal:#86d3bd;
+}}
 :root[data-theme="dark"]{
-  --bg:#10121A; --surface:#1A1D28; --surface-2:#252937; --ink:#E8EAF2; --muted:#9AA0B5; --line:#2F3446;
-  --accent:#93ABE2; --accent-ink:#0E1322; --accent-soft:#25304A; --amber:#E2A65C; --danger:#E07C7C; color-scheme:dark;
-  --cabinet-back:#241E1A; --cabinet-frame:#5A3B24; --wood:#7E5534; --wood-hi:#A1764F; --wood-lo:#553620; --shelf-shadow:rgba(0,0,0,.55)}
+  --bg:#131312;--surface:#201f1c;--surface-2:#302d28;--ink:#faf4e8;--muted:#c1b9a9;--line:#423e35;
+  --accent:#e5c184;--accent-ink:#231d15;--accent-soft:#393024;--amber:#f2c36d;--danger:#ff9d93;color-scheme:dark;
+  --button:#e5c184;--button-ink:#211d17;--teal:#86d3bd;
+}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -430,8 +431,6 @@ html,body{margin:0}
 .rank-no{color:var(--muted);font-size:13px;width:1.4em;text-align:center;flex:none}
 .rank-name{font-size:15px;flex:1;overflow-wrap:anywhere;font-weight:600}
 .rank-name span{display:block;font-weight:400}
-.rank-fit{white-space:nowrap;color:var(--accent);font-size:19px}
-.rank-fit small{font-size:12px}
 .rank-body{display:grid;background:var(--bg);padding:10px 14px;border-radius:10px;margin-bottom:14px}
 .rank-body .chip,.rank-body .small{margin-top:10px}
 .rank-body summary{padding-block:10px;cursor:pointer}
@@ -568,13 +567,194 @@ html,body{margin:0}
  @keyframes rc-fade{from{opacity:.2}}
 }
 
+/* 香水櫃外觀 */
+:root{--display:Georgia,"Songti TC","Noto Serif TC",serif;--r:18px;--cast:0 5px 18px #3d291008;--foil:#c49a55}
+body{background:radial-gradient(ellipse 600px 400px at 50% 0,var(--accent-soft),transparent 85%) no-repeat,var(--bg);min-height:100vh}
+.top h1{display:flex;align-items:center;gap:9px;letter-spacing:.11em;font-size:21px}
+.brand-mark{width:30px;height:36px;color:var(--accent);flex:none}
+.top-r{flex-wrap:wrap;justify-content:end;gap:4px}
+.top{padding:2px 0 0;flex-wrap:wrap}
+.app-version{margin:0 0 14px 39px;font-size:10.5px;letter-spacing:.045em}
+.card,.alt,.today-tools,#weather-details,.intent-panel{border:1px solid var(--line);box-shadow:var(--cast)}
+.card,.sheet,.tabbar{background:var(--surface)}
+.btn,.chip,.icon-btn,.search,.insight-select{border-radius:14px}
+.chip{border-radius:999px}
+.btn.primary,.chip[aria-pressed=true]{background:var(--button);color:var(--button-ink);border-color:var(--button)}
+.btn.primary{box-shadow:inset 0 1px 0 #fff2,0 4px 10px #27190512;font-weight:600;letter-spacing:.03em}
+.btn.ghost{background:color-mix(in srgb,var(--surface) 65%,transparent)}
+.btn:active,.chip:active,.bottle:active,.alt:active{scale:.97}
+h2{font-size:14px;font-weight:600;color:var(--accent)}
+.sheet{border-radius:26px 26px 0 0;box-shadow:0 -12px 52px #180f031f}
+.sheet-inner{grid-template-columns:minmax(0,1fr)}
+.sheet-top{padding-block:6px}
+.sheet-close{color:var(--muted);background:var(--bg)}
+.backdrop{background:#140f0a70;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.tabbar{background:color-mix(in srgb,var(--surface) 86%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);box-shadow:0 -5px 24px #271f1007}
+.tabbar a{font-size:12px;gap:1px}
+.tabbar svg{width:55px;height:30px;padding:4px 0;border-radius:18px}
+.tabbar a[aria-current=page] svg{background:var(--accent-soft);stroke-width:2}
+.log-actions .chip[data-act=report]{color:var(--button-ink);background:var(--button);display:inline-flex;align-items:center;gap:7px}
+.log-totals strong{font:26px var(--display)}
+#weather-details{border-radius:16px}
+#weather-details .weather-summary{gap:7px;padding:9px 11px;flex-wrap:wrap}
+.weather-summary output{font-size:19px;font-weight:650}
+.weather-glyph{color:var(--accent);flex:none}
+.wx-brief{white-space:normal;min-width:0;overflow-wrap:anywhere}
+.weather-summary .location{margin-left:auto;max-width:100%}
+#weather-details summary:after{margin-left:3px}
+.weather-risk{padding:2px 7px;border-radius:7px;background:var(--accent-soft)}
+.wx-rain,.wx-cloud{color:var(--teal)}
+.occasions .chip{background:var(--surface)}
+.occasions .chip[aria-pressed=true]{background:var(--button)}
+.period-picker .chip{border:0;min-height:40px;background:transparent;color:var(--muted)}
+.period-picker .chip[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.period-picker .insight-select{border-radius:22px}
+/* 主推薦及瓶身展示 */
+.showpiece{--tint:color-mix(in srgb,var(--glass) 24%,var(--surface));--halo:color-mix(in srgb,var(--glass) 50%,var(--surface))}
+.pick,.sheet .detail-hero,.recap .rc-hero.showpiece{
+ background:radial-gradient(ellipse 66% 280px at 92% 8%,var(--tint),transparent 95%),linear-gradient(140deg,var(--surface) 50%,var(--bg));
+ border:1px solid color-mix(in srgb,var(--glass) 18%,var(--line));border-radius:22px;isolation:isolate
+}
+.pick{padding:15px 17px 16px}
+.pick:before{display:none}
+.pick .eyebrow{align-items:center;justify-content:start;color:var(--accent);font-size:13px;font-weight:650;letter-spacing:.13em}
+.pick .eyebrow:before{content:"";width:22px;height:1px;background:var(--foil)}
+.pick-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fit-link{border:0;display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;background:transparent;padding:0;flex:none}
+.fit-dial{position:relative;display:inline-grid;place-items:center;flex:none;width:46px;height:46px;--arc:var(--teal);color:var(--ink);font-size:16px;letter-spacing:-.02em}
+.fit-dial[data-band=mid]{--arc:var(--amber)}
+.fit-dial[data-band=low]{--arc:var(--danger)}
+.fit-dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:color-mix(in srgb,var(--ink) 10%,transparent);stroke-width:3.5}
+.fit-dial circle+circle{stroke:var(--arc);stroke-linecap:round}
+.fit-link .fit-dial{background:var(--surface);border-radius:50%}
+.pick .pick-top{grid-template-columns:minmax(0,1fr) 34%;gap:9px;align-items:center;padding-block:6px 10px}
+.pick .brand{margin:0 0 6px;font-weight:500;overflow-wrap:anywhere}
+.pick .pname,.sheet .detail-hero h3{font-family:var(--display);font-size:clamp(25px,6.6vw,33px);letter-spacing:-.022em;line-height:1.12;text-wrap:balance}
+.showpiece .chips{gap:5px}
+.showpiece .fam{background:color-mix(in srgb,var(--surface) 78%,transparent);box-shadow:inset 0 0 0 1px var(--line);font-size:12px;padding:3px 8px}
+.display-glass{width:100%;isolation:isolate;position:relative;display:grid;place-items:center;padding:5px 0 14px}
+.display-glass:before,.display-glass:after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.display-glass:before{inset:0 0 9%;background:radial-gradient(ellipse at 50% 65%,var(--halo),transparent 68%);border-radius:99px 99px 14px 14px;border:1px solid color-mix(in srgb,var(--glass) 23%,transparent);border-bottom:none;mask-image:linear-gradient(black 74%,transparent)}
+.display-glass:after{width:106%;height:13%;bottom:5%;border-radius:50%;background:radial-gradient(ellipse,#24191240 0%,#24191212 36%,transparent 70%);filter:blur(2px)}
+.display-glass .ph{width:90%;height:auto;aspect-ratio:3/4;max-width:137px;filter:drop-shadow(2px 8px 5px #21160e26);-webkit-box-reflect:below -1px linear-gradient(transparent 84%,#0003)}
+.showpiece .display-glass .ph:empty,.rc-hero .display-glass .ph:empty{display:grid;place-items:center;background:transparent}
+.display-glass .ph:empty:after{content:"";width:57%;height:80%;background:linear-gradient(95deg,var(--halo),var(--tint),var(--halo));clip-path:polygon(30% 0,70% 0,70% 15%,60% 15%,60% 25%,98% 33%,98% 100%,2% 100%,2% 33%,40% 25%,40% 15%,30% 15%)}
+.spray-advice{margin-top:5px;background:color-mix(in srgb,var(--tint) 40%,var(--surface));padding:10px 12px}
+.spray-advice b{color:var(--ink)}
+.why li,.why.why-lead{font-size:13px;color:var(--muted)}
+.facts>div+div{border-left:1px solid var(--line);padding-left:10px}
+.facts .metric-val{white-space:normal;flex-wrap:wrap}
+.facts>div:last-child b{margin-top:4px}
+.meter{max-width:102px;border-radius:7px;height:6px;background:var(--surface-2);margin-top:6px;overflow:hidden}
+.meter i{background:linear-gradient(90deg,var(--foil),var(--accent));border-radius:inherit}
+.facts>div:nth-child(2) .meter i{background:linear-gradient(90deg,#8ebdb1,var(--teal))}
+.today-tools{border-radius:14px;margin-top:0;padding:1px 6px;gap:0}
+.today-tools button{padding:4px 7px;font-size:13px}
+.alt{grid-template-columns:3px 42px minmax(0,1fr) 12px;padding-right:15px;overflow:hidden}
+.alt:after{content:"";width:7px;height:7px;border-top:1px solid var(--muted);border-right:1px solid var(--muted);transform:rotate(45deg)}
+.alt .n{font:600 18px/1.2 var(--display)}
+/* 展示櫃材質與光源 */
+.look-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.look-options button{display:flex;gap:7px;align-items:center;justify-content:center;border-radius:12px;min-height:44px;font-size:14px;background:var(--surface);border:1px solid var(--line);padding:4px}
+.look-options button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:650}
+.look-options i{height:16px;width:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #9b81504d;background:linear-gradient(130deg,#fffbf4,#f5ede0);flex:none}
+.look-options [data-v=walnut] i{background:repeating-linear-gradient(60deg,#9f6742 0 3px,#825236 4px 6px)}
+.look-options :is([data-v=onyx],[data-v=dark]) i{background:linear-gradient(130deg,#5b5852,#111)}
+.look-options [data-v=auto] i{background:linear-gradient(115deg,#fbf8f0 50%,#25221d 51%)}
+.cabinet{--cabinet-back:#e9d4b8;--cabinet-frame:#70452f;--wood-hi:#dbab7e;--wood:#a46c47;--wood-lo:#69412a;--ink:#352419;--muted:#62452f;--amber:#7a4214;--led:#fff2ce;--beam:#ffdf9d59;--shelf-shadow:#30150054;
+ border-width:6px;overflow:hidden;box-shadow:inset 0 0 19px var(--shelf-shadow),0 6px 17px #25150624;border-radius:17px;padding:0 0 6px}
+[data-finish=onyx] .cabinet{--cabinet-back:#292824;--cabinet-frame:#111;--wood-hi:#b99c6f;--wood:#55514b;--wood-lo:#141312;--ink:#fff7e6;--muted:#d6cec2;--amber:#eec77f;--beam:#ffe3ab42;--shelf-shadow:#070602b8}
+[data-finish=ivory] .cabinet{--cabinet-back:#f1ede5;--cabinet-frame:#d6cfc0;--wood-hi:#fff;--wood:#e7dfd5;--wood-lo:#b7afa2;--ink:#363331;--muted:#695f54;--amber:#885d2c;--led:#fffefa;--beam:#fffef3cb;--shelf-shadow:#382c1b38}
+.shelf-row{position:relative;padding-top:22px;background:linear-gradient(180deg,#3318061a,transparent 22%)}
+.shelf-row:before{content:"";position:absolute;top:6px;left:4%;right:4%;height:3px;border-radius:100px;background:var(--led);box-shadow:0 1px 7px 2px var(--led),0 6px 16px 8px var(--beam)}
+.shelf-bottles{background:linear-gradient(to bottom,var(--beam),transparent 84%)}
+.bottle{isolation:isolate}
+.bottle:before,.bottle:after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.bottle:before{inset:-12px -4px 0;background:radial-gradient(ellipse at top,var(--beam),transparent 75%)}
+.bottle:after{bottom:-2px;width:85%;height:12px;background:radial-gradient(ellipse,var(--shelf-shadow),transparent 70%);filter:blur(1px)}
+.bottle .ph:not(:empty){filter:drop-shadow(2px 4px 3px var(--shelf-shadow))}
+.bottle .ph img{filter:none}
+.shelf-labels{margin-top:12px}
+.bottle-label .n{-webkit-line-clamp:3;min-block-size:2.5em}
+.bottle-label .recent{font-size:12px}
+/* 詳情與適合度 */
+.detail-hero{grid-template-columns:minmax(0,1fr) 38%;gap:10px;align-items:center;padding:18px 14px;overflow-wrap:anywhere}
+.detail-hero h3{margin-top:5px}
+.detail-hero .display-glass .ph{max-width:165px}
+.detail-score .community-score{flex-wrap:wrap;white-space:normal}
+.pyramid,.charts{background:var(--bg);padding:16px;border-radius:17px}
+.pyramid h4{margin:0 0 9px;letter-spacing:.08em;font-weight:600}
+.pyramid dl{margin:0}
+.note-tier{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;padding:11px 0;font-size:14px}
+.note-tier+.note-tier{border-top:1px solid var(--line)}
+.note-tier dt{display:flex;align-items:center;gap:7px;white-space:nowrap;color:var(--accent);font-weight:600}
+.note-tier dd{margin:0;overflow-wrap:anywhere;line-height:1.75}
+.note-tier svg{width:37px;height:34px;fill:var(--line)}
+[data-tier=top] path:first-child{fill:#c89237}
+[data-tier=heart] path:nth-child(2){fill:#be696f}
+[data-tier=base] path:last-child{fill:var(--teal)}
+.charts .seabars{gap:5px;padding-block:5px}
+.sb .st{width:14px;height:58px;background:var(--line)}
+.sb .st i{background:linear-gradient(var(--season),color-mix(in srgb,var(--season) 68%,var(--surface)))}
+.sb svg{color:var(--season);width:19px;height:19px}
+.sb b{color:var(--ink);font-weight:600}
+.scores .rank>summary{padding-block:10px}
+.rank-no{width:23px;height:23px;display:inline-grid;place-items:center;border-radius:50%;font-weight:600}
+.scores .rank:nth-child(-n+3) .rank-no{box-shadow:inset 0 0 0 1px #72512330,inset 0 0 0 3px #fff4,0 2px 3px #39260012;color:#503413;background:linear-gradient(135deg,#fff3c6,#ddad51)}
+.scores .rank:nth-child(2) .rank-no{background:linear-gradient(135deg,#f3f6ff,#abb6c3);color:#33404b}
+.scores .rank:nth-child(3) .rank-no{background:linear-gradient(135deg,#ffe4ce,#c28d62)}
+.rank-body{border-radius:14px;padding:12px 16px}
+.rank-body .positive{color:var(--teal)}
+.rank-body .negative{color:var(--danger)}
+.rank-name{min-width:0}
+.rc-spot>div{position:relative}
+.rc-spot .rc-stand{box-shadow:inset 0 2px 0 #fff9,inset 0 -4px 0 #5e3e1926,0 5px 8px #3b291520}
+.rc-spot .rc-crown{position:absolute;top:-20px;left:50%;transform:translateX(-50%);color:var(--gold)}
+.rc-spot{grid-template-rows:160px auto auto;gap:9px}
+.rc-hero.showpiece{padding:17px}
+.rc-lead .display-glass .ph{max-width:138px}
+.rc-scenery{position:absolute;inset:0 0 auto;width:100%;height:126px;opacity:.54;z-index:-1;color:var(--tint)}
+.rc-context{position:relative;overflow:hidden;isolation:isolate}
+.rc-context .ph{filter:drop-shadow(1px 4px 3px #20120426)}
+.rc-emblem{float:right;margin-left:10px;width:70px;height:70px}
+.rc-persona .rc-title-text{font-size:clamp(22px,6vw,29px);line-height:1.3;margin-top:8px}
+.rc-chart .radar-symbol{fill:none;stroke:var(--gold);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+@media(max-width:380px){
+ .top h1{font-size:18px}.top .date{font-size:12px}.app-version{margin-left:0;margin-top:4px}
+ .look-options button{gap:4px;font-size:13px}.look-options i{width:13px;height:13px}
+ .pick{padding:12px}.today-actions{gap:5px}.today-actions .btn{padding-inline:8px;font-size:14px}
+ .today-tools button{padding-inline:3px;font-size:12px}.facts{gap:6px}.facts>div+div{padding-left:6px}
+ .fit-dial{width:41px;height:41px;font-size:15px}.metric-val{font-size:11px}
+ .weather-summary .location{margin-left:0}.weather-summary .wx-brief{flex:1 1 98px}
+ .detail-hero h3{font-size:23px}.rc-emblem{width:56px;height:56px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .btn,.chip,.tabbar svg,.bottle,.alt,.look-options button{transition:background-color .22s,color .22s,scale .18s}
+ .wx-rain,.wx-cloud{animation:drift 3.6s ease-in-out infinite}
+ .wx-summer{animation:spin 32s linear infinite}
+ .pick.is-new .pick-top{animation:slide-pick .36s cubic-bezier(.2,.8,.25,1)}
+ .detail-hero .ph{animation:reveal-bottle .46s cubic-bezier(.15,.8,.25,1)}
+ .rank[open]>.rank-body{animation:slide-panel .25s ease-out}
+ .fit-dial circle+circle{animation:ring-fill .65s ease-out}
+ .meter i,.at i{animation:rc-grow .5s ease-out;transform-origin:left}
+ .rc-spot>div{animation:slide-panel .55s ease-out backwards}
+ .rc-spot[data-medal="1"]>div{animation-delay:.17s}
+ .rc-emblem{animation:reveal-bottle .8s ease-out}
+ @keyframes drift{50%{transform:translate(2px,-2px)}}
+ @keyframes reveal-bottle{from{opacity:.1;transform:scale(.75) translateY(10px)}}
+ @keyframes slide-panel{from{opacity:.15;transform:translateY(10px)}}
+ @keyframes slide-pick{from{opacity:.12;transform:translateX(36px)}}
+ @keyframes ring-fill{from{stroke-dasharray:0 100}}
+}
 </style>
 </head>
 <body>
 
 <div class="wrap">
   <header class="top">
-    <h1>我的香水櫃</h1>
+    <h1><svg class="brand-mark" viewBox="0 0 32 38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M11 2h10l2 3-4 4h-6L9 5ZM9 5h14M13 9v3l-9 5v15l4 4h16l4-4V17l-9-5V9M4 17h24M5 32h22"/>
+      <path d="M16 18q0 6 6 7-6 1-6 7 0-6-6-7 6-1 6-7" fill="currentColor" stroke="none"/></svg>我的香水櫃</h1>
     <span class="top-r"><button class="sync-chip" id="sync-chip" data-act="sync" hidden></button><span class="date" id="hdr-date"></span></span>
   </header>
   <div class="app-version" id="app-version"></div>
@@ -1843,9 +2023,7 @@ function photo(p, cls, loading = "lazy"){
 }
 function meter(v){
   if (!Number.isFinite(v)) return '<span class="small muted">未評估</span>';
-  let h = "";
-  for (let i = 1; i <= 5; i++) h += `<span class="${v >= i ? "on" : (v >= i - .5 ? "half" : "")}"></span>`;
-  return `<div class="meter" aria-label="${v} / 5">${h}</div>`;
+  return `<div class="meter" aria-label="${v} / 5"><i style="width:${Math.min(100,Math.max(0,v*20))}%"></i></div>`;
 }
 // 標題旁直接寫分數和程度，例如「擴散度 3/5 中等」，下面再放條狀
 const LEVEL = v => v <= 1.5 ? "很弱" : v <= 2.5 ? "偏弱" : v <= 3 ? "中等" : v <= 4 ? "偏強" : "很強";
@@ -1878,6 +2056,122 @@ function emptyState(){
   return `<div class="card empty-state"><p><b>香水櫃還是空的</b></p><p class="muted small">到「香水櫃」按「新增香水」，或在「設定」貼上備份資料匯入。</p></div>`;
 }
 
+// 外觀僅保存在此裝置，不加入香水或同步備份。
+const finishes={walnut:"胡桃木",onyx:"曜石黑",ivory:"象牙白"};
+const modes={auto:"跟隨系統",light:"奶油白",dark:"黑金"};
+function appearance(key){
+  const value=lsGet("cabinet-ui-"+key);
+  return key==="finish"?(Object.hasOwn(finishes,value)?value:"walnut"):(Object.hasOwn(modes,value)?value:"auto");
+}
+function applyAppearance(){
+  const root=document.documentElement;
+  const mode=appearance("mode");
+  root.dataset.finish=appearance("finish");
+  if(mode==="auto") delete root.dataset.theme;
+  else root.dataset.theme=mode;
+  for(const meta of document.querySelectorAll('meta[name="theme-color"]')){
+    const dark=mode==="dark" || (mode==="auto"&&meta.media.includes("dark"));
+    meta.content=dark?"#131312":"#f7f4ed";
+  }
+}
+function appearanceChoices(key){
+  const isFinish=key==="finish",selected=appearance(key);
+  return `<div class="look-options" role="group" aria-label="${isFinish?"展示櫃樣式":"畫面外觀"}">
+    ${Object.entries(isFinish?finishes:modes).map(([k,label])=>`<button type="button" data-act="look" data-key="${key}" data-v="${k}" aria-pressed="${selected===k}"><i aria-hidden="true"></i>${label}</button>`).join("")}</div>`;
+}
+// 外站瓶照不一定能讀取像素。以確認過的香水版本設定底色，其餘沿用主調色。
+const glassColors={106403:"#6b6270",113429:"#556994",468:"#69a67c",4774:"#bf8138",49751:"#c59d58",34696:"#686b75",
+  49754:"#839767",55040:"#b96783",89146:"#7da686",8282:"#d39748",1826:"#7c7366",51692:"#96a2a1",
+  67370:"#62b1cc",68627:"#bf925a",43402:"#76828d",64105:"#91a9bd",65738:"#9a8c7d",49099:"#83a081",4023:"#98b9d0",49912:"#445e90",54387:"#c37c72",12192:"#63777e"};
+function bottleHue(p){
+  return glassColors[fragranticaId(p.source)]||famColor(p);
+}
+// 只取本地照片的縮圖色彩，不另行連線、不儲存像素。
+function tintFromPhoto(img){
+  if(!img?.matches?.(".showpiece img")||!img.naturalWidth)return;
+  const url=img.getAttribute("src")||"";
+  if(!url.startsWith("data:image/")&&!url.startsWith("./bottles/"))return;
+  try{
+    const cv=document.createElement("canvas");cv.width=cv.height=16;
+    const ctx=cv.getContext("2d");ctx.drawImage(img,0,0,16,16);
+    const pixels=ctx.getImageData(0,0,16,16).data;
+    let weight=0,red=0,green=0,blue=0;
+    for(let i=0;i<pixels.length;i+=4){
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const lo=Math.min(r,g,b),hi=Math.max(r,g,b);
+      if(pixels[i+3]<150||lo>226||hi<22)continue;
+      const w=1+(hi-lo)/22;
+      red+=w*r;green+=w*g;blue+=w*b;weight+=w;
+    }
+    if(weight>3)img.closest(".showpiece").style.setProperty("--glass","rgb("+[red,green,blue].map(n=>Math.round(n/weight)).join(",")+")");
+  }catch{/* 無法取色時保留版本或主調色。 */}
+}
+document.addEventListener("load",e=>tintFromPhoto(e.target),true);
+function fitRing(score){
+  const fit=matchIndex(score);
+  return `<span class="fit-dial" data-band="${fit>=80?"high":fit>=60?"mid":"low"}" role="img" aria-label="適合度 ${fit} 分">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${fit} 100"/></svg><b>${fit}</b></span>`;
+}
+const lineIcon=(path,cls="")=>`<svg class="${cls}" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+const climateArt={
+  spring:"M12 9C4 2 2 12 8 12c-7 6 5 12 4 3 5 9 11 0 4-3 8-3 0-12-2-5 2-8-9-5-2 2ZM12 11a1.3 1.3 0 1 0 .1 0",
+  summer:"M12 7a5 5 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  fall:"M19 3Q1 6 6 17Q19 23 19 3ZM3 21l12-12M9 15v-5m1 4h5",
+  winter:"M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4M18 19l-1-4 4-1M6 19l1-4-4-1M21 10l-4-1 1-4",
+  day:"M2 17h20M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 3M21 8l-3 3M7 21h10",
+  night:"M20 15A10 10 0 0 1 9 3a9.5 9.5 0 1 0 11 12M18 3v5m-2.5-2.5h5",
+  cloud:"M6 17a4 4 0 0 1-.5-8 6.2 6.2 0 0 1 12-.4A4.3 4.3 0 1 1 18 17Z",
+  rain:"M6 14a3.5 3.5 0 0 1 0-7 6.3 6.3 0 0 1 12 0 3.5 3.5 0 1 1 0 7ZM8 17l-1 3m6-3-1 5m6-5-1 3",
+  temp:"M10 12V5a3 3 0 0 1 6 0v7a5 5 0 1 1-6 0M13 8v9m6-12h2m-2 4h1"
+};
+function weatherGlyph(c,reading){
+  const d=reading?.desc||"";
+  const key=c.guessed?"temp":/雨|雷/.test(d)||(reading?.rain??c.rain)>=50?"rain":/雲|陰|霧/.test(d)?"cloud":
+    /晴/.test(d)?(/晚上|凌晨/.test(reading?.label)||c.clockPeriod==="night"?"night":"summer"):"temp";
+  return lineIcon(climateArt[key],"weather-glyph wx-"+key);
+}
+function notePyramid(notes){
+  const fields=splitNotes(notes);
+  const rows=NOTE_FIELDS.filter(([key])=>fields[key]&&key!=="overall");
+  if(!rows.length)return noteList(notes);
+  return `<section class="pyramid"><h4>香調金字塔</h4><dl>${rows.map(([key,label])=>`<div class="note-tier" data-tier="${key}">
+    <dt><svg aria-hidden="true" viewBox="0 0 48 42"><path d="M24 2 32 15H16Z"/><path d="M14 18H34L40 28H8Z"/><path d="M6 31H42L47 40H1Z"/></svg>${label}</dt>
+    <dd>${esc(fields[key])}</dd></div>`).join("")}</dl>
+    ${fields.overall?`<div class="small muted">整體香調　${esc(fields.overall)}</div>`:""}</section>`;
+}
+function recapCountUp(){
+  if(!globalThis.matchMedia?.("(prefers-reduced-motion: no-preference)").matches)return;
+  const items=Array.from(document.querySelectorAll(".rc-grid strong")).filter(el=>Number(el.textContent)>0)
+    .map(el=>({el,original:el.textContent,value:Number(el.textContent)}));
+  if(!items.length)return;
+  const start=performance.now();
+  function tick(now){
+    const t=Math.min(1,Math.max(0,(now-start)/720));
+    for(const {el,value,original} of items){
+      if(!el.isConnected)return;
+      el.textContent=t===1?original:(value*(1-(1-t)**3)).toFixed(original.includes(".")?1:0);
+    }
+    if(t<1)requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function situationScene(icon,label){
+  const sun='<circle cx="123" cy="53" r="18" fill="currentColor" opacity=".44"/>';
+  const moon='<path d="M129 32a18 18 0 1 0 17 26 19 19 0 0 1-17-26" fill="currentColor"/><path d="M102 42h9m-4-4v8m34-18v6m-3-3h6" fill="none" stroke="currentColor"/>';
+  const city='<path d="M0 104V70h17v11h8V52h19v23h10V63h14v20h29V57h14v27h9V71h19V60h21v44Z" fill="currentColor" opacity=".28"/><path d="M31 57v7m6-7v7m68 0v9m22 5v8m19-21v7" stroke="currentColor" stroke-width="3"/>';
+  const hills='<path d="M0 102V72l27-25 41 36 32-11 32-20 28 27v23Z" fill="currentColor" opacity=".27"/><path d="M0 85Q54 61 79 80T160 68v40H0Z" fill="currentColor" opacity=".31"/>';
+  const rain='<path d="M6 46h40a9 9 0 0 0-10-12 14 14 0 0 0-26 3q-8 0-4 9" fill="currentColor" opacity=".5"/>'+
+    Array.from({length:13},(_,i)=>`<path d="M${10+i*12} ${48+i%4*10}l-5 12" stroke="currentColor" stroke-width="1.8" opacity=".7"/>`).join("");
+  const view=icon==="wet"?rain:icon==="night"||icon==="date"?moon:icon==="temp"&&label.includes("低於")?'':sun;
+  return `<svg class="rc-scenery" viewBox="0 0 160 128" preserveAspectRatio="none" aria-hidden="true">${view}${["office","formal","night"].includes(icon)?city:hills}</svg>`;
+}
+function personaEmblem(x){
+  const k=x.axes.reduce((i,a,j)=>a.days>x.axes[i].days?j:i,0);
+  const count=x.familyDays<4?5:[12,9,6,8,4,7][k];
+  const bloom=Array.from({length:count},(_,j)=>`<ellipse cx="40" cy="28" rx="${count>7?6:9}" ry="15" transform="rotate(${360*j/count} 40 40)"/>`).join("");
+  return `<svg aria-hidden="true" class="rc-emblem" viewBox="0 0 80 80" fill="none" stroke="#f4d697"><circle cx="40" cy="40" r="38"/><circle cx="40" cy="40" r="34" stroke-dasharray="1 3"/>${bloom}<circle cx="40" cy="40" r="4" fill="#f4d697"/></svg>`;
+}
+
 function renderWeather(){
   const c = S.ctx, w = c.src === "apple" ? null : todayWeather();
   const open = $("#weather-details")?.open ? " open" : "";
@@ -1889,7 +2183,7 @@ function renderWeather(){
   const brief = w ? [reading.desc, Number.isFinite(reading.rain) ? `降雨 ${reading.rain}%` : ""].filter(Boolean).join(" · ") :
     c.src === "apple" && Number.isFinite(c.rain) ? `降雨 ${c.rain}%` : "";
   return `<details class="disclosure" id="weather-details"${open}>
-    <summary class="weather-summary"><output aria-label="${tempLabel}">${c.temp}°C</output>
+    <summary class="weather-summary">${weatherGlyph(c,reading)}<output aria-label="${tempLabel}">${c.temp}°C</output>
       ${brief ? `<span class="wx-brief">${esc(brief)}</span>` : ""}
       <span class="location">${w && w.gps ? "📍" : ""}${esc(town)}</span>
       ${c.wet ? '<span class="weather-risk">雨濕</span>' : ""}
@@ -1991,15 +2285,17 @@ function renderToday(){
     const wp = byId(w.perfumeId), refill = todayWears.slice(0,i).some(x => x.perfumeId === w.perfumeId);
     return `<li><span class="mono">${esc(w.time || "—")}</span><span>${esc(wp?.name || "已移除的香水")}</span>${refill ? '<span class="refill">補香</span>' : ""}${wp ? feedbackButton(w) : ""}</li>`;
   }).join("")}</ol>` : "";
-  html += `<article class="card pick" style="--c:${famColor(p)}">
+  html += `<article class="card pick showpiece" style="--c:${famColor(p)};--glass:${bottleHue(p)}">
+    <div class="pick-heading">
     <div class="eyebrow">${worn ? (todayWears.length > 1 ? `今天記錄了 ${todayWears.length} 次 · 最近一次` : "今天噴的是") : "今日推薦"}</div>
+    ${!worn?`<button type="button" class="fit-link" data-act="ranking" aria-label="適合度 ${matchIndex(main.score)} 分，開啟推薦明細">適合度${fitRing(main.score)}</button>`:""}</div>
     <div class="pick-top">
       <div style="min-width:0">
         <div class="brand">${esc([p.brand, p.conc].filter(Boolean).join(" · "))}</div>
         <div class="pname">${esc(p.name)}</div>
         <div class="chips">${famChips(p)}</div>
       </div>
-      ${photo(p, "ph-lg", "eager")}
+      <div class="display-glass">${photo(p, "ph-lg", "eager")}</div>
     </div>
     ${spray ? `<div class="spray-advice"><b>建議噴 ${spray.range} 下</b><span>${esc(spray.reason)}</span></div>` : ""}
     ${leadReason ? `<ul class="why why-lead"><li>${esc(leadReason)}</li></ul>` : ""}
@@ -2068,6 +2364,7 @@ function renderShelf(){
       <span class="small muted" id="shelf-filter-label"></span>
       <button type="button" class="chip" data-act="shelf-clear-filters">清除搜尋與香調</button>
     </div>
+    ${appearanceChoices("finish")}
     <div id="shelf-results"></div>`;
   renderShelfResults();
 }
@@ -2203,7 +2500,7 @@ function renderLog(){
   el.innerHTML = `<div class="card log-overview">
       <div class="cal-head"><button data-act="month" data-v="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="month" data-v="1" aria-label="下個月" ${S.calMonth >= current ? "disabled" : ""}>›</button></div>
       <div class="log-actions">
-        <button type="button" class="chip" data-act="report">年度報告</button>
+        <button type="button" class="chip" data-act="report">${recapIcon("crown")}年度報告</button>
         ${S.calMonth !== current ? '<button type="button" class="chip" data-act="month" data-v="current">回本月</button>' : ""}
         ${canBackfill ? '<button type="button" class="chip" data-act="log-backfill">補記香水</button>' : ""}
       </div>
@@ -2266,7 +2563,13 @@ function renderPrefs(){
   const hadFocus = oldInput && document.activeElement === oldInput;
   const cursor = hadFocus ? [oldInput.selectionStart,oldInput.selectionEnd] : null;
   if (pendingBackup && pendingBackup.raw !== draft) pendingBackup = null;
-  el.innerHTML = `<h2>Google 雲端硬碟同步</h2>
+  el.innerHTML = `<h2>外觀</h2>
+    <div class="card prefs-card">
+      ${appearanceChoices("mode")}
+      <b>展示櫃樣式</b>${appearanceChoices("finish")}
+      <small class="muted">外觀只套用在這台裝置。</small>
+    </div>
+    <h2>Google 雲端硬碟同步</h2>
     <div class="card prefs-card">
       ${!GOOGLE_CLIENT_ID ? `<div class="small muted">Google 登入還沒設定好。設定完成後，這裡會出現登入按鈕。</div>`
       : Sync.on ? `<strong id="prefs-sync-state" role="status">${driveSyncState(Sync).label}</strong>
@@ -2523,14 +2826,14 @@ function detailSheet(id){
       ${stars}
       <button type="button" class="btn ghost wide" data-act="purchase" data-id="${esc(id)}">購買分析</button>
       ${similarOwned(p)}`;
-  openSheet(`<div class="pick-top" style="--c:${famColor(p)}">
+  openSheet(`<div class="pick-top showpiece detail-hero" style="--c:${famColor(p)};--glass:${bottleHue(p)}">
       <div style="min-width:0">
         <div class="small muted">${esc([p.brand, p.conc].filter(Boolean).join(" · "))}</div>
         <h3>${esc(p.name)}</h3>
         ${score ? `<div class="detail-score">${score}</div>` : ""}
         <div class="chips" style="margin-top:10px">${famChips(p)}</div>
       </div>
-      ${photo(p, "ph-lg", "eager")}
+      <div class="display-glass">${photo(p, "ph-lg", "eager")}</div>
     </div>
     ${codexPair() && codexNeedsData(p) ? `<div>
       <p class="small muted" id="codex-saved-status" role="status"${repair?.message ? "" : " hidden"}>${esc(repair?.message)}</p>
@@ -2538,10 +2841,11 @@ function detailSheet(id){
     </div>` : ""}
     <div class="detail-controls">${controls}</div>
     ${!isOwned(p) && p.memo ? `<div class="note-list"><span class="label">心得</span><span>${esc(p.memo)}</span></div>` : ""}
-    ${noteList(p.notes)}
+    ${notePyramid(p.notes)}
     ${ratedPeriods.length || p.accords?.length ? `<div class="charts">
-      ${ratedPeriods.length ? `<div><div class="label">季節與時段適用度</div><div class="seabars">${ratedPeriods.map(([k,l]) =>
-          `<div class="sb"><span class="st"><i style="height:${p.seasons[k]}%"></i></span><span>${l}</span></div>`).join("")}</div></div>` : ""}
+      ${ratedPeriods.length ? `<div><div class="label">季節與時段適用度 · 最高 100</div><div class="seabars">${ratedPeriods.map(([k,l]) =>
+          `<div class="sb" style="--season:${({spring:"#b27288",summer:"#c98e29",fall:"#b17045",winter:"#6394ad",day:"#d59737",night:"#8a84bc"})[k]}">
+            ${lineIcon(climateArt[k])}<span class="st"><i style="height:${p.seasons[k]}%"></i></span><b>${Math.round(p.seasons[k])}</b><span>${l}</span></div>`).join("")}</div></div>` : ""}
       ${(p.accords && p.accords.length) ? `<div><div class="label">主要香調 · 相對強度</div><div class="accbars">${p.accords.slice(0,6).map(([k,v]) =>
           `<div class="ab"><span>${esc(accName(k))}</span><span class="at"><i style="width:${num(v,0)}%;background:${accColor(k)}"></i></span></div>`).join("")}</div></div>` : ""}
       ${isOwned(p) ? `<div class="facts" style="margin-top:0">
@@ -3801,7 +4105,7 @@ function routeEditor(){
 const matchIndex=score=>Math.round(50+50*Math.tanh(score/5));
 const signedScore=n=>(n>=.005?"+":"")+(Math.abs(n)<.005?0:n).toFixed(2);
 function todayTools(hours,recs,main){
-  const row=recs.find(x=>x.p.id===main.p.id);
+  const row=wearsOn(TODAY).length?recs.find(x=>x.p.id===main.p.id):null;
   return `<div class="today-tools">
     <button class="text-btn" data-act="route">${hours.length?"調整行程":"行程選香"}</button>
     <button class="text-btn" data-act="pairing">疊噴推薦</button>
@@ -3823,9 +4127,9 @@ function rankingSheet(){
       <summary><span class="rank-no">${i+1}</span>
         ${photo(p,"ph-sm")}
         <span class="rank-name">${esc(p.name)}<span class="small muted">${esc([p.brand,p.conc].filter(Boolean).join(" · "))}${p.id===current?" · 首頁顯示":""}</span></span>
-        <b class="rank-fit">${matchIndex(score)} <small>分</small></b></summary>
+        ${fitRing(score)}</summary>
       <div class="rank-body">${Object.entries(parts).filter(([,n])=>Math.abs(n)>=.005).map(([name,n])=>
-        `<div class="measure"><span>${esc(name)}</span><b class="${n<0?"warn":""}">${signedScore(n)}</b></div>`).join("")}
+        `<div class="measure"><span>${esc(name)}</span><b class="${n<0?"negative":"positive"}">${signedScore(n)}</b></div>`).join("")}
         <div class="measure raw-total"><b>原始總分</b><b>${signedScore(score)}</b></div>
         ${segments?`<details><summary>各時段原始分</summary>${segments.map((s,j)=>`<div class="measure"><span>${hourLabel(s.hour)} · ${OCC[hours[j].occ]} · ${SETTINGS[hours[j].env]}</span>${signedScore(s.score)}</div>`).join("")}</details>`:""}
         <div class="small"><b>建議噴 ${spray.range} 下</b> · ${esc(spray.reason)}</div>
@@ -4031,10 +4335,13 @@ function recapRadar(x){
   const grid=[20,40,60,80].map(n=>`<polygon points="${poly(()=>n)}" fill="none" stroke="var(--rule)"/>`).join("");
   const axes=x.axes.map((a,i)=>{
     const [px,py]=point(i,80),[lx,ly]=point(i,110);
-    return `<path d="M160 111L${px} ${py}" stroke="var(--rule)"/>`+rcText(lx,ly+ (i===0?12:i===3?-11:0),a.label)+
+    const symbol=["M12 2Q0 16 8 20q4 3 8 0Q24 16 12 2ZM9 15q0 3 3 3", "M11 6a8 8 0 1 0 2 0ZM11 6Q10 1 17 2q-1 4-6 4",climateArt.spring,climateArt.summer,"M12 2 4 15h4l-4 5h16l-4-5h4ZM12 20v3",climateArt.fall][i];
+    const icon=`<g class="radar-symbol" transform="translate(${lx-(i===0||i===3?43:8)} ${ly+(i===0?-1:i===3?-24:-23)}) scale(.67)"><path d="${symbol}"/></g>`;
+    return icon+`<path d="M160 111L${px} ${py}" stroke="var(--rule)"/>`+rcText(lx,ly+ (i===0?12:i===3?-11:0),a.label)+
       rcText(lx,ly+(i===0?28:i===3?6:17),a.days+" 天");
   }).join("");
-  const shape=`<g class="rc-radar"><polygon points="${poly(a=>a.days/max*80)}" fill="var(--sea)" fill-opacity=".24" stroke="var(--sea)" stroke-width="2"/>`+
+  const shape=`<defs><linearGradient id="accord-blend" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#508d80"/><stop offset=".5" stop-color="#ce9b42"/><stop offset="1" stop-color="#b85876"/></linearGradient></defs>
+    <g class="rc-radar"><polygon points="${poly(a=>a.days/max*80)}" fill="url(#accord-blend)" fill-opacity=".44" stroke="var(--sea)" stroke-width="2"/>`+
     x.axes.map((a,i)=>{const [cx,cy]=point(i,a.days/max*80);return `<circle cx="${cx}" cy="${cy}" r="3" fill="var(--sea)"/>`}).join("")+"</g>";
   return (x.axes.some(a=>a.days)?rcSVG(320,234,x.axes.map(a=>a.label+a.days+"天").join("、"),grid+axes+shape)+
     rcNote("依主調分六類，同類同日計一次。外圈為 "+max+" 天。")+
@@ -4096,12 +4403,12 @@ function recapHero({x,find,period,month}){
   const pct=Math.round(100*lead.days/x.days),same=x.leaders.length>1;
   const occ=x.leadOcc.filter(o=>o.days===x.leadOcc[0].days).map(o=>OCC[o.key]).join("、");
   const p=find(lead.key);
-  return `<section class="rc-hero">
+  return `<section class="rc-hero showpiece" style="--glass:${same?"#c7a56a":bottleHue(p)}">
     <div class="rc-eyebrow">${recapIcon("crown")}${month?"本月":"年度"}代表香水</div>
     ${same?`<h4>${x.leaders.length} 支並列第一</h4><div class="rc-ties">${x.leaders.map(r=>photo(find(r.key),"ph-sm")).join("")}</div>
       <b>${x.leaders.map(r=>shortName(find(r.key))).join("、")}</b><div>各 ${lead.days} 天 · 各占用香日 ${pct}%</div>`:
     `<div class="rc-lead"><div><small>${esc(p.brand)}</small><h4>${esc(p.name)}</h4><small>${esc(p.conc)}</small>
-     <b>${lead.days}</b> 天 · 占用香日 ${pct}%</div>${photo(p,"rc-photo","eager")}</div>
+     <b>${lead.days}</b> 天 · 占用香日 ${pct}%</div><div class="display-glass">${photo(p,"rc-photo","eager")}</div></div>
      ${occ?`<div>常用場合　${esc(occ)}</div>`:""}`}
     ${rcNote(esc(period)+" · "+x.days+" 天")}</section>`;
 }
@@ -4118,7 +4425,7 @@ function recapPodium({x,find}){
   };
   return `<div class="rc-podium">${first.map(r=>{
     const p=find(r.key);
-    return `<div class="rc-spot" data-medal="${rank(r)}"><div style="width:100%">${photo(p,"rc-photo")}
+    return `<div class="rc-spot" data-medal="${rank(r)}"><div style="width:100%">${rank(r)===1?`<span class="rc-crown">${recapIcon("crown")}</span>`:""}${photo(p,"rc-photo")}
       <div class="rc-stand">第 ${rank(r)} 名 · ${r.days} 天</div></div>
       <b>${esc(p.name)}</b><small>${esc([p.brand,p.conc].filter(Boolean).join(" · "))}</small></div>`;
   }).join("")}</div>`+x.top.slice(3,5).map(row).join("")+(x.top.length>5?rcMore("其餘 "+(x.top.length-5)+" 支",x.top.slice(5).map(row).join("")):"");
@@ -4129,7 +4436,7 @@ function recapContexts(rows,find){
     const icon=Object.hasOwn(OCC,r.key)?r.key:r.key==="雨濕"?"wet":"temp";
     const label=OCC[r.key]||r.key;
     return `<div class="rc-context" style="--tint:${recapColors[i%6]}">
-      <div class="rc-eyebrow">${recapIcon(icon)}${esc(label)}</div>
+      ${situationScene(icon,label)}<div class="rc-eyebrow">${recapIcon(icon)}${esc(label)}</div>
       ${r.winners.map(w=>{const p=find(w.key);return photo(p,"rc-photo")+`<b>${esc(p.name)}</b><small>${esc(p.conc)}</small>`}).join("")}
       <small>${r.winners.length>1?"各 ":""}${r.winners[0].days} 天／共 ${r.days} 天</small></div>`;
   };
@@ -4192,11 +4499,14 @@ function reportSheet(year=S.calMonth.slice(0,4),month=0,demo=false){
       section("各場合最常用",recapContexts(x.occ,find)+rcNote("僅計入有填寫場合的紀錄。"))+
       section("用香偏好變化",recapTrend(x,month))+
       section(`穿香回饋 · ${x.reviews} 筆`,recapFeedback(x))+
-      `<section class="rc-persona"><div class="rc-eyebrow">${recapIcon("star")}${month?"本月":"年度"}用香人格</div>
-       <h4>${esc(persona.title)}</h4><p>${esc(persona.text)}</p></section>`}
+      `<section class="rc-persona"><div>${personaEmblem(x)}<div class="rc-eyebrow">${recapIcon("star")}${month?"本月":"年度"}用香人格</div>
+       <h4 class="rc-title-text">${esc(persona.title)}</h4></div><p>${esc(persona.text)}</p></section>`}
     </div>`);
   $("#report-year").onchange=e=>reportSheet(e.target.value);
-  if(x.rows)$("#rc-save").onclick=e=>saveRecap(report,e.currentTarget);
+  if(x.rows){
+    $("#rc-save").onclick=e=>saveRecap(report,e.currentTarget);
+    recapCountUp();
+  }
 }
 // 以本機 Canvas 排版，避免截到介面、私人筆記或雲端帳戶。跨來源瓶照只用可安全匯出的版本。
 async function recapBottle(p){
@@ -4284,7 +4594,19 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
     const lead=x.leaders[0],single=x.leaders.length===1;
     const names=single?nameLines(find(lead.key).name,300,24):[lead?x.leaders.length+" 支並列第一":period];
     const extra=Math.max(0,names.length-1)*30;
-    box(0,0,W,205+extra,"#30251c");
+    if(paint){
+      const cover=c.createLinearGradient(0,0,W,180);
+      cover.addColorStop(0,"#211c16");cover.addColorStop(.55,"#362b1e");cover.addColorStop(1,single?bottleHue(find(lead.key)):"#886339");
+      box(0,0,W,205+extra,cover);
+      c.save();c.beginPath();c.rect(0,0,W,205+extra);c.clip();
+      c.strokeStyle="#f6d99a55";c.lineWidth=.9;
+      for(const r of [87,97,107]){
+        c.beginPath();c.arc(403,132+extra/2,r,Math.PI,2*Math.PI);
+        c.lineTo(403+r,205+extra);c.moveTo(403-r,132+extra/2);c.lineTo(403-r,205+extra);c.stroke();
+      }
+      c.restore();
+      box(0,203+extra,W,2,"#d8b776");
+    }
     box(30,24,44,2,"#e5c482");
     label((demo?"範例資料  ·  ":"")+period+"  /  我的香水櫃",30,53,16,"#efd69e");
     if(single)bottle(0,401,178+extra/2,116);
@@ -4355,8 +4677,13 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
     }
     y+=32;const lines=persona.text.match(/.{1,25}/gu)||[];
     box(0,y,W,136+lines.length*26,"#30251c");
+    if(paint){
+      c.save();c.translate(447,y+52);c.strokeStyle="#eac887";c.lineWidth=1;
+      for(let j=0;j<8;j++){c.rotate(Math.PI/4);c.beginPath();c.ellipse(0,-11,5,14,0,0,Math.PI*2);c.stroke()}
+      c.restore();
+    }
     label(month?"本月用香人格":"年度用香人格",30,y+36,15,"#e5c482");
-    label(persona.title,30,y+74,26,"#ffe6aa","left",440,true);y+=88;
+    label(persona.title,30,y+74,26,"#ffe6aa","left",380,true);y+=88;
     for(const line of lines){y+=26;label(line,30,y,16,"#fff6e5")}
     return y+48;
   }
@@ -4564,6 +4891,16 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v, id = b.dataset.id;
   switch (a) {
+    case "look": {
+      const key=b.dataset.key;
+      if(!["mode","finish"].includes(key)||!Object.hasOwn(key==="finish"?finishes:modes,v))break;
+      lsSet("cabinet-ui-"+key,v);
+      applyAppearance();
+      for(const node of document.querySelectorAll('[data-act="look"][data-key="'+key+'"]')){
+        node.setAttribute("aria-pressed",String(node.dataset.v===appearance(key)));
+      }
+      break;
+    }
     case "report-demo": reportSheet("2025",0,true); break;
     case "pairing": case "purchase": case "report": case "report-month":
       if (!globalThis.CabinetInsights) {toast("分析工具載入失敗，請重新整理");break}
@@ -4635,6 +4972,7 @@ document.addEventListener("click", async e => {
         S.offset = 0;
       }
       renderToday();
+      $(".pick")?.classList.add("is-new");
       if ($(".pick")?.getBoundingClientRect().top < 0) $(".pick").scrollIntoView({block:"start"});
       if (e.detail === 0) $(`[data-act="${a}"]`)?.focus({preventScroll:true});
       break;
@@ -4915,6 +5253,7 @@ async function checkUpdate(){
 }
 
 S.weather = lsGet("wx");
+applyAppearance();
 // 舊版只有全日平均，不能用來推算剩餘時段。
 if (!S.weather?.rows || !Number.isFinite(S.weather.generatedAt)) S.weather = null;
 if (!S.weather && S.ctx.src === "auto") Object.assign(S.ctx,{temp:defaultCtx().temp,wet:false,guessed:true,src:null});
