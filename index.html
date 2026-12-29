@@ -423,6 +423,10 @@ html,body{margin:0}
 .scores .rank{display:block;border-top:1px solid var(--line);border-radius:0}
 .scores .rank>summary,.help-score>summary{padding:12px 0}
 .scores .rank>summary::after{margin-left:4px}
+@media(max-width:360px){
+  .scores .rank>summary{gap:5px}
+  .scores .ph-sm{width:36px;height:48px}
+}
 .rank-no{color:var(--muted);font-size:13px;width:1.4em;text-align:center;flex:none}
 .rank-name{font-size:15px;flex:1;overflow-wrap:anywhere;font-weight:600}
 .rank-name span{display:block;font-weight:400}
@@ -3738,6 +3742,7 @@ function rankingSheet(){
       const spray=hours.length ? routeSpray(p,hours) : sprayAdvice(p,{...S.ctx,occ:S.ctx.intent?.occ||S.ctx.occ});
       return `<details class="disclosure rank">
       <summary><span class="rank-no">${i+1}</span>
+        ${photo(p,"ph-sm")}
         <span class="rank-name">${esc(p.name)}<span class="small muted">${esc([p.brand,p.conc].filter(Boolean).join(" · "))}${p.id===current?" · 首頁顯示":""}</span></span>
         <b class="rank-fit">${matchIndex(score)} <small>分</small></b></summary>
       <div class="rank-body">${Object.entries(parts).filter(([,n])=>Math.abs(n)>=.005).map(([name,n])=>
