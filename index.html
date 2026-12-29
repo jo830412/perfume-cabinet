@@ -4137,15 +4137,21 @@ function recapContexts(rows,find){
 }
 // 空白報告可選擇看範例。範例只用內建目錄，使用獨立年份與資料。
 function recapExample(perfumes){
-  const list=perfumes.slice(0,8);
+  const list=perfumes.slice(0,20);
+  const picks=["explorer","Orphéon","Imagination","Hero","Sur la Route","Oud Wood","H24 Herbes Vives","Les Sables Roses"]
+    .map((name,i)=>list.find(p=>p.name===name||p.id===name)||list[i%list.length]);
   const occasions=Object.keys(OCC), records=[];
   for(let i=0;i<365;i++){
     const date=new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10);
     if(jitter(date+"skip")<-.23)continue;
-    const n=Math.min(list.length-1,Math.floor(Math.pow(.5+jitter(date+"scent"),2.1)*list.length));
+
     const temp=Math.round(23-8*Math.cos(i/58)+6*jitter(date));
-    records.push({date,perfumeId:list[n].id,temp,occ:occasions[i%6],wet:i%5===0,
+    const wet=i%5===0, choice=jitter(date+"scent");
+    const season=temp>=30?2:temp<18?5:wet?6:4;
+    const n=choice<-.1?[0,2,1,0,3,7][i%6]:choice<.22?season:Math.min(7,Math.floor((jitter(date+"pick")+.5)*8));
+    records.push({date,perfumeId:picks[n].id,temp,occ:occasions[i%6],wet,
       feedback:{fit:i%6===1?3:i%3?5:4,again:i%8?"yes":"no",power:i%9===0?"strong":i%4?"ok":"light",last:i%8===0?"short":i%3?"ok":"long"}});
+    if(i%11===0)records.push({date,perfumeId:picks[n].id,temp,occ:occasions[i%6],wet});
   }
   return records;
 }
@@ -4196,19 +4202,28 @@ function reportSheet(year=S.calMonth.slice(0,4),month=0,demo=false){
 async function recapBottle(p){
   const url=imgUrl(p);
   if(!url)return null;
-  try{
-    const image=await loadPhoto(url,true);
-    const id=url.match(/\.(\d+)\.jpg$/)?.[1];
-    if(!BOTTLE_MASKS.has(id))return image;
-    const mask=await loadPhoto("./bottle-masks/"+id+".png",true);
-    const cv=document.createElement("canvas");
-    cv.width=300;cv.height=400;
-    const c=cv.getContext("2d");
-    c.drawImage(image,0,0,300,400);
-    c.globalCompositeOperation="destination-in";
-    c.drawImage(mask,0,0,300,400);
-    return cv;
-  }catch{return null}
+  const id=url.match(/\.(\d+)\.jpg$/)?.[1];
+  const [image,mask]=await Promise.all([
+    loadPhoto(url,true).catch(()=>null),
+    BOTTLE_MASKS.has(id)?loadPhoto("./bottle-masks/"+id+".png",true).catch(()=>null):null
+  ]);
+  if(!mask)return image?{image}:null;
+  const cv=document.createElement("canvas");
+  cv.width=300;cv.height=400;
+  const c=cv.getContext("2d");
+  if(image)c.drawImage(image,0,0,300,400);
+  else {
+    const tint=c.createLinearGradient(0,0,300,50);
+    tint.addColorStop(0,"#86653b");tint.addColorStop(.32,"#e5c792");
+    tint.addColorStop(.7,"#b78c51");tint.addColorStop(1,"#785733");
+    c.fillStyle=tint;c.fillRect(0,0,300,400);
+    c.fillStyle="#fff3da";c.fillRect(83,183,134,88);
+    c.fillStyle="#544127";c.font="bold 32px Georgia,serif";c.textAlign="center";
+    c.fillText((p.brand||p.name).split(/\s+/).map(w=>w[0]).join("").slice(0,3),150,239,104);
+  }
+  c.globalCompositeOperation="destination-in";
+  c.drawImage(mask,0,0,300,400);
+  return {image:cv,silhouette:!image};
 }
 async function recapPoster({period,month,persona,x,find,demo},dark){
   const photos=await Promise.all(x.top.slice(0,3).map(r=>recapBottle(find(r.key))));
@@ -4240,9 +4255,22 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
       y+=24;box(padX,y,440,1,rule);y+=34;
       label(s,padX,y,21,ink,"left",440,true);y+=15;
     }
+    function nameLines(name,width,size){
+      c.font='bold '+size+'px "PingFang TC","Noto Sans TC",sans-serif';
+      const lines=[""];
+      for(const word of String(name).split(/(\s+)/)){
+        if(c.measureText(lines.at(-1)+word).width>width && lines.at(-1).trim()) lines.push("");
+        for(const ch of word){
+          if(!lines.at(-1)&&!ch.trim())continue;
+          if(c.measureText(lines.at(-1)+ch).width>width)lines.push("");
+          lines[lines.length-1]+=ch;
+        }
+      }
+      return lines.map(l=>l.trim()).filter(Boolean);
+    }
     function bottle(i,cx,base,height){
       if(!paint)return;
-      const image=photos[i];
+      const image=photos[i]?.image;
       if(!image){
         box(cx-11,base-75,22,13,"#a99065");box(cx-5,base-62,10,9,"#a99065");
         box(cx-24,base-54,48,54,"#c9a96f");box(cx-17,base-39,34,20,"#fff6dd");
@@ -4253,15 +4281,17 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
       c.drawImage(image,cx-w*ratio/2,base-h*ratio,w*ratio,h*ratio);
     }
     box(0,0,W,cv.height/scale,paper);
-    box(0,0,W,205,"#30251c");
+    const lead=x.leaders[0],single=x.leaders.length===1;
+    const names=single?nameLines(find(lead.key).name,300,24):[lead?x.leaders.length+" 支並列第一":period];
+    const extra=Math.max(0,names.length-1)*30;
+    box(0,0,W,205+extra,"#30251c");
     box(30,24,44,2,"#e5c482");
     label((demo?"範例資料  ·  ":"")+period+"  /  我的香水櫃",30,53,16,"#efd69e");
-    const lead=x.leaders[0],single=x.leaders.length===1;
-    if(single)bottle(0,401,178,116);
+    if(single)bottle(0,401,178+extra/2,116);
     label(lead?(month?"本月代表香水":"年度代表香水"):"用香回顧",30,92,16,"#efd69e");
-    label(single?find(lead.key).name:lead?x.leaders.length+" 支並列第一":period,30,130,26,"#fff8e9","left",single?304:430,true);
-    if(lead)label((single?"":"各 ")+lead.days+" 天  ·  占用香日 "+Math.round(100*lead.days/x.days)+"%",30,168,17,"#ffe5b1");
-    y=255;
+    names.forEach((name,j)=>label(name,30,130+30*j,24,"#fff8e9","left",single?304:430,true));
+    if(lead)label((single?"":"各 ")+lead.days+" 天  ·  占用香日 "+Math.round(100*lead.days/x.days)+"%",30,168+extra,17,"#ffe5b1");
+    y=255+extra;
     [x.days,x.top.length,x.rows,x.nFit?x.fit.toFixed(1):"—"].forEach((n,i)=>{
       const center=83+i*111;label(n,center,y,27,gold,"center",102,true);
       label(["用香天數","香水支數","紀錄筆數","適合度 / 5"][i],center,y+27,15,muted,"center");
@@ -4269,6 +4299,8 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
     if(x.top.length){
       heading("最常用的香水");
       const top=x.top.slice(0,3),total=top.length;
+      const names=top.map(r=>nameLines(find(r.key).name,138,15));
+      const lines=Math.max(1,...names.map(n=>n.length));
       top.forEach((r,i)=>{
         const rank=x.top.findIndex(t=>t.days===r.days)+1,p=find(r.key);
         const pos=total===3&&top[0].days!==top[1].days?[1,0,2][i]:i;
@@ -4276,10 +4308,10 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
         bottle(i,center,y+121,rank===1?110:90);
         box(center-63,y+132,126,28,["#e1bf77","#c9ced1","#d6ab84"][rank-1]);
         label("第 "+rank+" 名 · "+r.days+" 天",center,y+152,14,"#362819","center");
-        label(p.name,center,y+185,15,ink,"center",141,true);
-        label(p.conc||p.brand,center,y+206,13,muted,"center",141);
+        names[i].forEach((line,j)=>label(line,center,y+185+j*19,15,ink,"center",141,true));
+        label(p.conc||p.brand,center,y+206+(lines-1)*19,13,muted,"center",141);
       });
-      y+=216;
+      y+=216+(lines-1)*19;
       for(const r of x.top.slice(3,5)){
         y+=29;label(shortPosterName(r),padX,y,16,ink,"left",353);label(r.days+" 天",right,y,16,gold,"right");
       }
@@ -4333,7 +4365,7 @@ async function recapPoster({period,month,persona,x,find,demo},dark){
   const blob=await new Promise(resolve=>cv.toBlob(resolve,"image/png"));
   cv.width=cv.height=1;
   if(!blob)throw new Error("empty poster");
-  return {blob,fallback:photos.some(p=>!p)};
+  return {blob,fallback:photos.some(p=>!p||p.silhouette)};
 }
 async function saveRecap(report,button){
   const output=$("#rc-output"),label=button.innerHTML;
@@ -4350,7 +4382,7 @@ async function saveRecap(report,button){
     output.hidden=false;
     output.innerHTML=`<div class="rc-box"><div class="rc-row"><a class="chip" download="${esc(name)}" href="${src}">下載圖片</a>
       <button type="button" class="chip" id="rc-hide">收起長圖</button></div>
-      ${rcNote("iPhone 可長按圖片儲存到相簿。"+(fallback?"部分瓶照無法匯出，已用瓶身圖示代替。":""))}
+      ${rcNote("iPhone 可長按圖片儲存到相簿。"+(fallback?"部分瓶照無法匯出，已改用金色瓶身剪影或圖示。":""))}
       <img class="rc-poster" alt="用香回顧長圖" src="${src}"></div>`;
     output.querySelector("#rc-hide").onclick=()=>{output.hidden=true;output.replaceChildren()};
     $("#sheet-scroll").scrollTop=0;
