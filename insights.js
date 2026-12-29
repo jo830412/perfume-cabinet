@@ -190,6 +190,30 @@ function annual(wears,perfumes,year,month,today,occasions,brandName){
   const perfume=w=>w.perfumeId;
   const family=w=>{const p=byId.get(w.perfumeId);return p?.families?.[0]||p?.accords?.[0]?.[0]};
   const brands=ranked(known,w=>brandName(byId.get(w.perfumeId).brand||""));
+  const top=ranked(known,perfume), families=ranked(known,family);
+  const leaders=top.filter(p=>p.days===top[0].days);
+  const leadOcc=ranked(known.filter(w=>leaders.length===1 && perfume(w)===leaders[0].key),
+    w=>Object.hasOwn(occasions,w.occ)?w.occ:null);
+  const daily={};
+  for (const w of rows) daily[w.date]=(daily[w.date]||0)+1;
+  // 趨勢與雷達都以主調的不同使用日期計算。同日補噴不增加天數。
+  const familyDates=new Map(families.map(f=>[f.key,new Set()]));
+  for (const w of known) familyDates.get(family(w))?.add(w.date);
+  const axes=[
+    ["清新",["fresh","aquatic","mineral","marine","ozonic","mint"]],
+    ["柑果",["citrus","fruity","tropical","coconut"]],
+    ["花香粉感",["floral","rose","whitefloral","yellowfloral","lavender","iris","powdery","musky"]],
+    ["暖香",["amber","balsamic","sweet","vanilla","caramel","warmspicy","softspicy","spicy"]],
+    ["木質皮革",["woody","vetiver","oud","patchouli","leather","earthy","smoky","tobacco","mossy"]],
+    ["綠意芳香",["green","herbal","tea","aromatic","freshspicy"]]
+  ].map(([label,keys])=>({label,keys,days:new Set(keys.flatMap(k=>[...(familyDates.get(k)||[])])).size}));
+  const limit=month?new Date(Date.UTC(+year,month,0)).getUTCDate():12;
+  const elapsed=year===today.slice(0,4) ? (month ? (month===+today.slice(5,7)?+today.slice(8):limit) : +today.slice(5,7)) : limit;
+  const series=families.slice(0,2).map(({key})=>{
+    const values=Array(elapsed).fill(0);
+    for (const d of familyDates.get(key)) values[Number(month?d.slice(8):d.slice(5,7))-1]++;
+    return {key,values};
+  });
   function perCategory(keys,fn){
     return keys.map(key=>{
       const list=known.filter(w=>fn(w)===key), top=ranked(list,perfume);
@@ -219,8 +243,10 @@ function annual(wears,perfumes,year,month,today,occasions,brandName){
     }).sort((a,b)=>(b.after-b.before)-(a.after-a.before)||b.after-a.after);
     trend={size,parts,up:shift.find(x=>x.after>x.before),down:shift.slice().reverse().find(x=>x.after<x.before)};
   }
-  return {years,months,rows:rows.length,days:days(rows),missing:rows.length-known.length,top:ranked(known,perfume),brands,
-    families:ranked(known,family),occ:perCategory(Object.keys(occasions),w=>w.occ),temps:perCategory(bands,temperature),
+  return {years,months,rows:rows.length,days:days(rows),missing:rows.length-known.length,top,brands,
+    daily,leaders,leadOcc,axes,series,familyDays:dates.length,
+    wet:perCategory(["雨濕"],w=>w.wet===true&&!w.guessed?"雨濕":null),
+    families,occ:perCategory(Object.keys(occasions),w=>w.occ),temps:perCategory(bands,temperature),
     skipped:known.filter(w=>!temperature(w)).length,trend,reviews,fit:fits.length?mean(fits):null,nFit:fits.length,answers};
 }
 const api={scent,gaps,similarity,purchase,layerPairs,annual};

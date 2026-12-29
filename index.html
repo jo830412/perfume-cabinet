@@ -474,20 +474,99 @@ html,body{margin:0}
 .insight-verdict strong{font-size:21px}
 .insight-box .measure>b{flex:none}
 .insight-track{height:5px;background:var(--line);border-radius:5px;overflow:hidden}
-.insight-track i,.report-months i{display:block;background:var(--accent);border-radius:4px}
+.insight-track i{display:block;background:var(--accent);border-radius:4px}
 .small-bottle{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:center}
 .insight-selects{grid-template-columns:repeat(2,minmax(0,1fr))}
 .insight-selects .field,.insight-selects select,.sheet-inner>.field,.sheet-inner>.field select{min-width:0;max-width:100%}
 .insight-selects .field,.sheet-inner>.field{grid-template-columns:minmax(0,1fr)}
 .insight-selects select,.sheet-inner>.field select{font-size:16px;text-overflow:ellipsis}
 .risk-低{color:var(--accent)}.risk-中{color:var(--amber)}.risk-高{color:var(--danger)}
-.report-line{display:grid;grid-template-columns:minmax(85px,30%) minmax(0,1fr);gap:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
-.report-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-.report-months button{display:flex;flex-direction:column;gap:2px;justify-content:flex-end;align-items:center;font-size:13px;padding:5px 0;border:1px solid transparent;border-radius:9px;min-height:60px;background:var(--surface)}
-.report-months button:disabled{opacity:.45}
-.report-months i{width:40%}
-.report-months button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-@media(min-width:540px){.report-months{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}}
+/* 年度回顧。色彩限定在報告面板，沿用 App 的明暗切換。 */
+.recap{
+  --paper:#faf6ed;--card:#fffdf8;--rule:#e7dcc8;--type:#30271e;--soft:#716353;--gold:#865b23;--wash:#f4e9d5;--shade:#d4b173;
+  --sea:#347775;--berry:#a9535c;--night:#30271e;
+  min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere;
+  color:var(--type);background:var(--paper);padding:12px;border-radius:20px;font-variant-numeric:tabular-nums
+}
+:root[data-theme="dark"] .recap{--paper:#151410;--card:#201e19;--rule:#494134;--type:#fff6df;--soft:#c8beaf;--gold:#edcb89;--wash:#342c20;--shade:#906c37;--sea:#79c4b9;--berry:#f4979f}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .recap{--paper:#151410;--card:#201e19;--rule:#494134;--type:#fff6df;--soft:#c8beaf;--gold:#edcb89;--wash:#342c20;--shade:#906c37;--sea:#79c4b9;--berry:#f4979f}}
+.recap :is(h3,h4,p){margin:0;color:inherit}
+.recap h3{font-size:21px;letter-spacing:.06em}
+.recap h4{font-size:17px;letter-spacing:.035em}
+.recap small,.rc-note{color:var(--soft);font-size:13px;line-height:1.6}
+.rc-row,.rc-title,.rc-key{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.rc-row{flex-wrap:wrap}
+.rc-title{justify-content:start;margin-bottom:3px}
+.rc-title i{font:italic 19px Georgia,serif;color:var(--gold);border-right:1px solid var(--shade);padding-right:10px;margin-right:2px}
+.recap button,.recap select,.recap summary{min-height:44px;cursor:pointer}
+.recap .chip,.recap select{background:var(--card);border-color:var(--rule);color:var(--gold);padding:6px 10px}
+.recap .chip[aria-pressed=true],.recap .rc-save{background:var(--night);color:#ffe2a8;border-color:#856a40}
+.recap .rc-save{display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.rc-box,.rc-hero,.rc-persona{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border-radius:16px;border:1px solid var(--rule);background:var(--card);min-width:0}
+.rc-hero{isolation:isolate;overflow:hidden;gap:7px;padding:20px 16px;background:linear-gradient(118deg,var(--card),var(--wash) 68%,var(--shade))}
+.rc-hero:before,.rc-persona:before{content:"";position:absolute;z-index:-1;width:190px;height:245px;right:-35px;bottom:-70px;border-radius:100px 100px 0 0;border:1px solid #b98e50aa;box-shadow:0 0 0 10px #d9b67829,0 0 0 11px #cea46666,0 0 0 21px #d9b67822,0 0 0 22px #cea46644}
+.rc-eyebrow{display:flex;align-items:center;gap:7px;letter-spacing:.1em;font-size:13px;font-weight:700;color:var(--gold)}
+.rc-hero h4,.rc-persona h4{font-size:clamp(22px,6vw,29px);line-height:1.25;letter-spacing:0;font-family:Georgia,"Songti TC",serif}
+.rc-lead{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) 34%;align-items:center}
+.rc-lead .ph{width:100%;height:auto;aspect-ratio:3/4;filter:drop-shadow(1px 8px 5px #38200038)}
+.rc-lead b{font:32px Georgia,serif;color:var(--gold)}
+.rc-lead small{display:block;margin:6px 0}
+.recap .ph:empty{background:var(--wash);display:grid;place-items:center}
+.recap .ph:empty:after{content:"";width:45%;height:65%;background:var(--shade);clip-path:polygon(32% 0,68% 0,68% 15%,60% 15%,60% 22%,94% 32%,94% 100%,6% 100%,6% 32%,40% 22%,40% 15%,32% 15%)}
+.rc-ties,.rc-grid,.rc-situations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rc-ties{display:flex;flex-wrap:wrap;gap:3px}
+.rc-grid>div,.rc-context{background:var(--card);border:1px solid var(--rule);border-radius:13px;padding:12px;min-width:0}
+.rc-grid strong{font:30px/1.2 Georgia,serif;margin-right:4px}
+.rc-grid .rc-eyebrow{letter-spacing:.04em;margin-bottom:6px}
+.rc-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.rc-months button{display:flex;gap:3px;flex-direction:column;align-items:center;justify-content:end;background:transparent;border:1px solid transparent;border-radius:9px;font-size:12px;padding:4px 0}
+.rc-months button:disabled{opacity:.42;cursor:default}
+.rc-months i{width:50%;border-radius:5px 5px 2px 2px;background:linear-gradient(#e2bf79,#a47133);transform-origin:bottom}
+.rc-months [aria-pressed=true]{border-color:var(--gold);background:var(--wash);color:var(--gold)}
+.rc-podium{display:flex;align-items:start;justify-content:center;gap:5px;text-align:center}
+.rc-spot{display:grid;flex:1;min-width:0;justify-items:center;align-items:end;grid-template-columns:minmax(0,1fr);grid-template-rows:135px auto auto;gap:5px;font-size:13px;line-height:1.35}
+.rc-spot .ph{width:min(86%,80px);height:82px;margin:0 auto 4px;filter:drop-shadow(0 3px 3px #3929112e)}
+.rc-spot[data-medal="1"] .ph{height:96px}
+.rc-stand{width:100%;padding:6px 1px;font-weight:bold;color:#402d0e;border-radius:7px 7px 3px 3px;background:linear-gradient(105deg,#bc9160,#f1d3ad,#cda177)}
+[data-medal="1"] .rc-stand{background:linear-gradient(105deg,#d0a552,#ffefb5,#ddb955);padding:10px 1px}
+[data-medal="2"] .rc-stand{background:linear-gradient(105deg,#abb4bc,#eef1f3,#b4bfc8);color:#2a3946;padding:8px 1px}
+.rc-list{display:grid;gap:10px}
+.rc-item{display:grid;grid-template-columns:20px 38px minmax(0,1fr);gap:9px;align-items:center;font-size:14px}
+.rc-item .ph,.rc-context .ph{width:38px;height:51px}
+.rc-key{font-size:14px;line-height:1.45}
+.rc-key>:last-child{flex:none}
+.rc-track{display:flex;height:7px;background:var(--wash);border-radius:10px;overflow:hidden;margin-top:6px}
+.rc-track i{background:var(--shade);transform-origin:left}
+.recap summary{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:14px;list-style:none}
+.recap summary::-webkit-details-marker{display:none}
+.recap summary:after{content:"＋";margin-left:auto}
+.recap details[open]>summary:after{content:"−"}
+.rc-chart{display:block;width:100%;max-width:390px;height:auto;margin:auto;overflow:visible}
+.rc-donut{display:grid;grid-template-columns:36% minmax(0,1fr);gap:13px;align-items:center}
+.rc-swatch{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.rc-context{padding:10px;background:linear-gradient(145deg,color-mix(in srgb,var(--tint) 13%,var(--card)),var(--card))}
+.rc-context .rc-eyebrow{letter-spacing:0;font-size:14px;color:var(--type)}
+.rc-context .rc-photo{margin:10px auto 5px;width:54px;height:72px}
+.rc-context b{display:block;font-size:14px}
+.rc-context small{display:block;margin-top:4px}
+.rc-persona{isolation:isolate;overflow:hidden;background:linear-gradient(120deg,#211e1a,#463422);color:#ffefd5;padding:20px;gap:9px}
+.rc-persona .rc-eyebrow{color:#f3ce88}
+.rc-persona:before{opacity:.34;bottom:-125px}
+.rc-persona p{font-size:14px;line-height:1.8}
+.rc-stars{color:var(--gold);font-size:21px;letter-spacing:2px}
+.rc-answer{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:13px}
+.rc-demo{text-align:center;font-size:14px;color:var(--gold);padding:8px;background:var(--wash);border-radius:10px}
+.rc-poster{width:100%;display:block;height:auto;border-radius:12px;-webkit-touch-callout:default}
+@media(min-width:510px){.rc-months{grid-template-columns:repeat(12,minmax(0,1fr))}.rc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.rc-situations{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:375px){.recap{padding:8px;gap:10px}.rc-box,.rc-hero{padding:12px}.rc-grid>div,.rc-context{padding:9px}.rc-spot{font-size:12px}.rc-donut{gap:8px}.rc-key{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){
+ .rc-months i{animation:rc-rise .55s ease-out}
+ .rc-track i,.rc-line{animation:rc-grow .65s ease-out;transform-origin:left}
+ .rc-lead .ph,.rc-spot .ph,.rc-radar{animation:rc-fade .65s ease-out}
+ @keyframes rc-rise{from{transform:scaleY(0)}}
+ @keyframes rc-grow{from{transform:scaleX(0)}}
+ @keyframes rc-fade{from{opacity:.2}}
+}
 
 </style>
 </head>
@@ -3878,50 +3957,406 @@ function pairingSheet(first="",second=""){
     $("#layer-1").onchange=redraw;$("#layer-2").onchange=redraw;
   }
 }
-function reportSheet(year=S.calMonth.slice(0,4),month=0){
-  const x=CabinetInsights.annual(S.wearList,S.perfumes,year,month,TODAY,OCC,
+// 年度回顧：畫面和分享圖共用同一份統計，不寫入用香紀錄。
+const recapColors=["#bc8c45","#418983","#b76868","#8185ad","#809755","#988675"];
+function recapIcon(k){
+  const icons={
+    crown:"M2 6l5 4 5-7 5 7 5-4-3 12H5ZM6 21h12",
+    calendar:"M3 5h18v16H3ZM3 10h18M7 3v4m10-4v4M8 15h2m4 0h2",
+    bottle:"M8 2h8v4H8ZM10 6v3l-5 2v10h14V11l-5-2V6M9 14h6v4H9Z",
+    book:"M6 3h13v18H6Q3 21 3 18V6Q3 3 6 3ZM3 18q0-3 3-3h13M8 8h6",
+    star:"M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",
+    save:"M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6",
+    office:"M2 7h20v13H2ZM8 7V4h8v3M2 12q10 4 20 0M12 12v4",
+    casual:"M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M8 5V2m5 3V2",
+    date:"M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5Z",
+    formal:"M2 5 12 10 22 5v14l-10-5-10 5ZM10 10v4h4v-4Z",
+    sport:"M1 20 9 5l5 9 3-5 6 11ZM6 11h6",
+    night:"M20 16A10 10 0 0 1 8 3a10 10 0 1 0 12 13ZM18 2v6m-3-3h6",
+    wet:"M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM8 15q0 3 3 4",
+    temp:"M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M12 9v9m6-13h3m-3 4h2"
+  };
+  return `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]||icons.star}"/></svg>`;
+}
+const rcDot=color=>`<i class="rc-swatch" style="background:${color}"></i>`;
+const rcSVG=(w,h,title,body)=>`<svg class="rc-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}" fill="currentColor" font-size="13">${body}</svg>`;
+const rcText=(x,y,label,anchor="middle")=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(label)}</text>`;
+const rcNote=s=>`<div class="rc-note">${s}</div>`;
+const rcMore=(title,body)=>`<details><summary>${title}</summary><div class="rc-list">${body}</div></details>`;
+const rcBars=(rows,label)=>rows.map(r=>`<div><div class="rc-key"><span>${esc(label(r.key))}</span><b>${r.days} 天</b></div>
+  <div class="rc-track"><i style="width:${100*r.days/rows[0].days}%"></i></div></div>`).join("");
+function recapHeat({daily},year,month,today){
+  const cells=[], colors=["var(--rule)","#e2c68e","#b8833c","#835322"];
+  const first=month||1,last=month||12;
+  const count=m=>new Date(Date.UTC(+year,m,0)).getUTCDate();
+  const start=new Date(Date.UTC(+year,first-1,1)).getUTCDay();
+  const h=month?24+Math.ceil((start+count(first))/7)*34:177;
+  if(month) Array.from("日一二三四五六").forEach((s,i)=>cells.push(rcText(23+i*45,14,s)));
+  else [1,5,10,15,20,25,31].forEach(n=>cells.push(rcText(31+9.35*(n-1),13,n)));
+  for(let m=first;m<=last;m++){
+    const y=20+(m-1)*13;
+    if(!month) cells.push(rcText(22,y+9,m+"月","end"));
+    for(let d=1;d<=count(m);d++){
+      const date=year+"-"+pad(m)+"-"+pad(d), n=daily[date]||0,idx=start+d-1;
+      const left=month?4+idx%7*45:27+9.35*(d-1), top=month?23+Math.floor(idx/7)*34:y;
+      cells.push(`<g opacity="${date>today ? .22 : 1}"><title>${date} · ${n} 筆</title>
+        <rect x="${left}" y="${top}" width="${month?38:8}" height="${month?30:10}" rx="${month?6:2}" fill="${colors[Math.min(n,3)]}"/>
+        ${month?`<text x="${left+19}" y="${top+20}" text-anchor="middle" fill="${n>1?"#fff":n?"#3c2e15":"currentColor"}">${d}</text>`:""}</g>`);
+    }
+  }
+  return rcSVG(318,h,"用香日曆，每日紀錄筆數",cells.join(""))+
+    `<div class="rc-answer">${colors.map((c,i)=>`<span>${rcDot(c)}${i===3?"3 筆以上":i+" 筆"}</span>`).join("")}</div>`;
+}
+function recapBrands(rows){
+  if(!rows.length)return rcNote("還沒有品牌資料。");
+  const sum=rows.reduce((n,r)=>n+r.days,0),groups=rows.slice(0,5);
+  if(rows.length>5) groups.push({key:"其他",days:sum-groups.reduce((n,r)=>n+r.days,0)});
+  let offset=0;
+  const arcs=groups.map((r,i)=>{
+    const span=100*r.days/sum;
+    const arc=`<circle cx="60" cy="60" r="48" pathLength="100" stroke="${recapColors[i]}" stroke-width="15" fill="none" stroke-dasharray="${span} 100" stroke-dashoffset="${-offset}"/>`;
+    offset+=span;return arc;
+  });
+  const donut=rcSVG(120,120,"各品牌使用天數占比",`<g transform="rotate(-90 60 60)">${arcs.join("")}</g>
+    <text x="60" y="61" text-anchor="middle" font-family="Georgia,serif" font-size="27">${rows.length}</text>${rcText(60,78,"個品牌")}`);
+  return `<div class="rc-donut">${donut}<div class="rc-list">${groups.map((r,i)=>
+    `<div class="rc-key"><span>${rcDot(recapColors[i])}${esc(r.key)}</span><b>${r.days} 天</b></div>`).join("")}</div></div>`+
+    rcNote("比例依各品牌使用天數合計計算。同日使用兩個品牌，各計一天。")+
+    (rows.length>5?rcMore("全部品牌排行",rcBars(rows,k=>k)):"");
+}
+function recapRadar(x){
+  const point=(i,r)=>[160+Math.sin(i*Math.PI/3)*r,111-Math.cos(i*Math.PI/3)*r];
+  const poly=f=>x.axes.map((a,i)=>point(i,f(a)).join(",")).join(" ");
+  const max=Math.max(1,...x.axes.map(a=>a.days));
+  const grid=[20,40,60,80].map(n=>`<polygon points="${poly(()=>n)}" fill="none" stroke="var(--rule)"/>`).join("");
+  const axes=x.axes.map((a,i)=>{
+    const [px,py]=point(i,80),[lx,ly]=point(i,110);
+    return `<path d="M160 111L${px} ${py}" stroke="var(--rule)"/>`+rcText(lx,ly+ (i===0?12:i===3?-11:0),a.label)+
+      rcText(lx,ly+(i===0?28:i===3?6:17),a.days+" 天");
+  }).join("");
+  const shape=`<g class="rc-radar"><polygon points="${poly(a=>a.days/max*80)}" fill="var(--sea)" fill-opacity=".24" stroke="var(--sea)" stroke-width="2"/>`+
+    x.axes.map((a,i)=>{const [cx,cy]=point(i,a.days/max*80);return `<circle cx="${cx}" cy="${cy}" r="3" fill="var(--sea)"/>`}).join("")+"</g>";
+  return (x.axes.some(a=>a.days)?rcSVG(320,234,x.axes.map(a=>a.label+a.days+"天").join("、"),grid+axes+shape)+
+    rcNote("依主調分六類，同類同日計一次。外圈為 "+max+" 天。")+
+    rcMore("查看分類與主調排行",x.axes.map(a=>rcNote(`<b>${a.label}</b>　${a.keys.map(k=>esc(({marine:"海洋",ozonic:"臭氧",coconut:"椰子",iris:"鳶尾",caramel:"焦糖",tobacco:"菸草"})[k]||accName(k))).join("、")}`)).join("")+rcBars(x.families,accName)):
+    rcBars(x.families,accName)||rcNote("還沒有主調資料。"));
+}
+function recapTrend(x,month){
+  const t=x.trend, series=x.series;
+  let chart="";
+  if(series.length && series[0].values.length>1){
+    const max=Math.max(1,...series.flatMap(s=>s.values)),len=series[0].values.length;
+    const X=i=>24+i*282/(len-1),Y=n=>99-84*n/max;
+    let body=[0,max].map(n=>`<path d="M24 ${Y(n)}H306" stroke="var(--rule)"/>`+rcText(18,Y(n)+4,n,"end")).join("");
+    for(let i=0;i<len;i++)if(!i||i===len-1||((i+1)%(month?7:3)===0 && len-i>(month?3:1)))body+=rcText(X(i),119,i+1);
+    const legend=series.map(({key,values},i)=>{
+      const c=["var(--sea)","var(--berry)"][i];
+      body+=`<polyline class="rc-line" points="${values.map((v,j)=>X(j)+","+Y(v)).join(" ")}" stroke="${c}" stroke-width="2" stroke-linejoin="round" fill="none" ${i?'stroke-dasharray="5 3"':""}/>`+
+        values.map((v,j)=>`<circle cx="${X(j)}" cy="${Y(v)}" r="${i?2:2.7}" fill="${c}"><title>${j+1}${month?"日":"月"} · ${esc(accName(key))} ${v} 天</title></circle>`).join("");
+      return `<span>${rcDot(c)}${esc(accName(key))}</span>`;
+    });
+    chart=`<div class="rc-answer">${legend.join("")}</div>`+rcSVG(320,124,"主調用香趨勢",body)+rcNote(month?"橫軸為日期，1 表示當天曾使用該主調。":"橫軸為月份，縱軸為主調使用天數。");
+  }
+  return chart+(t?rcNote(`最早與最近各 ${t.size} 個有主調資料的用香日`)+
+    ([t.up,t.down].filter(Boolean).map(r=>`<div class="rc-key"><span>${esc(accName(r.key))}</span><b>${r.before} 天 → ${r.after} 天</b></div>`).join("")||"前後兩段的主調使用天數相同。"):
+    rcNote("累積 4 個有主調資料的用香日，就能比較前後偏好。"));
+}
+function recapPersona(x){
+  if(x.familyDays<4)return {title:"香氣探索中",text:`再累積 ${4-x.familyDays} 個有主調資料的用香日，就能看見你的用香人格。`};
+  const [a,b]=x.families,leader=accName(a.key);
+  const titles={woody:"木質收藏家",citrus:"柑橘追光者",tea:"茶香品味家",aquatic:"海風漫遊者",green:"綠意漫遊者",floral:"花香鑑賞家",oud:"沉香鑑賞家",aromatic:"芳香探索家",amber:"琥珀收藏家"};
+  const tied=a.days===b?.days, title=tied?"多調探索家":(Object.hasOwn(titles,a.key)?titles[a.key]:leader+"愛好者");
+  const main=x.families.filter(r=>r.days===a.days).map(r=>accName(r.key));
+  let text=tied?`${main.join("、")}並列第一，各有 ${a.days} 天。`:
+    `在 ${x.familyDays} 個有主調紀錄的日子裡，你有 ${a.days} 天選了${leader}調。`;
+  if(x.trend?.up){
+    const u=x.trend.up;
+    text+=`比較前後各 ${x.trend.size} 個用香日，${accName(u.key)}調從 ${u.before} 天增加到 ${u.after} 天。`;
+  }else if(!tied&&b)text+=`其次是${accName(b.key)}調，共 ${b.days} 天。`;
+  return {title,text};
+}
+function recapFeedback(x){
+  if(!x.reviews)return rcNote("在用香紀錄點「回饋」，就能看見適合度、濃淡、留香和再噴意願。");
+  const {power,last,again}=x.answers;
+  const meter=(title,values,labels)=>{
+    const sum=values.reduce((a,b)=>a+b,0);
+    if(!sum)return rcNote(title+"尚未填寫");
+    const colors=["var(--sea)","var(--shade)","var(--berry)"];
+    return `<div><b>${title}</b><div class="rc-track">${values.map((v,i)=>`<i style="width:${100*v/sum}%;background:${colors[i]}"></i>`).join("")}</div>
+      <div class="rc-answer">${labels.map((s,i)=>`<span>${rcDot(colors[i])}${s} ${values[i]}</span>`).join("")}</div></div>`;
+  };
+  return (x.nFit?`<div class="rc-row"><span class="rc-stars" aria-hidden="true">${"★".repeat(Math.round(x.fit))}${"☆".repeat(5-Math.round(x.fit))}</span><b>${x.fit.toFixed(1)} / 5 · ${x.nFit} 筆</b></div>`:"")+
+    meter("再噴意願",[again.yes,again.no],["想再噴","不想"])+
+    meter("濃淡",[power.ok,power.light,power.strong],["剛好","太淡","太濃"])+
+    meter("留香",[last.ok,last.short,last.long],["剛好","不足","持久"]);
+}
+function recapHero({x,find,period,month}){
+  const lead=x.leaders[0];
+  if(!lead)return "";
+  const pct=Math.round(100*lead.days/x.days),same=x.leaders.length>1;
+  const occ=x.leadOcc.filter(o=>o.days===x.leadOcc[0].days).map(o=>OCC[o.key]).join("、");
+  const p=find(lead.key);
+  return `<section class="rc-hero">
+    <div class="rc-eyebrow">${recapIcon("crown")}${month?"本月":"年度"}代表香水</div>
+    ${same?`<h4>${x.leaders.length} 支並列第一</h4><div class="rc-ties">${x.leaders.map(r=>photo(find(r.key),"ph-sm")).join("")}</div>
+      <b>${x.leaders.map(r=>shortName(find(r.key))).join("、")}</b><div>各 ${lead.days} 天 · 各占用香日 ${pct}%</div>`:
+    `<div class="rc-lead"><div><small>${esc(p.brand)}</small><h4>${esc(p.name)}</h4><small>${esc(p.conc)}</small>
+     <b>${lead.days}</b> 天 · 占用香日 ${pct}%</div>${photo(p,"rc-photo","eager")}</div>
+     ${occ?`<div>常用場合　${esc(occ)}</div>`:""}`}
+    ${rcNote(esc(period)+" · "+x.days+" 天")}</section>`;
+}
+function recapPodium({x,find}){
+  const rank=r=>x.top.findIndex(p=>p.days===r.days)+1;
+  const first=x.top.slice(0,3);
+  if(first.length===3 && first[0].days!==first[1].days) [first[0],first[1]]=[first[1],first[0]];
+  const row=r=>{
+    const p=find(r.key);
+    return `<div class="rc-item"><b>${rank(r)}</b>${photo(p,"ph-sm")}<div>
+      <div class="rc-key"><b>${esc(p.name)}</b><span>${r.days} 天</span></div>
+      <small>${esc([p.brand,p.conc].filter(Boolean).join(" · "))}</small>
+      <div class="rc-track"><i style="width:${100*r.days/x.top[0].days}%"></i></div></div></div>`;
+  };
+  return `<div class="rc-podium">${first.map(r=>{
+    const p=find(r.key);
+    return `<div class="rc-spot" data-medal="${rank(r)}"><div style="width:100%">${photo(p,"rc-photo")}
+      <div class="rc-stand">第 ${rank(r)} 名 · ${r.days} 天</div></div>
+      <b>${esc(p.name)}</b><small>${esc([p.brand,p.conc].filter(Boolean).join(" · "))}</small></div>`;
+  }).join("")}</div>`+x.top.slice(3,5).map(row).join("")+(x.top.length>5?rcMore("其餘 "+(x.top.length-5)+" 支",x.top.slice(5).map(row).join("")):"");
+}
+function recapContexts(rows,find){
+  if(!rows.length)return rcNote("這段期間還沒有可用資料。");
+  const card=(r,i)=>{
+    const icon=Object.hasOwn(OCC,r.key)?r.key:r.key==="雨濕"?"wet":"temp";
+    const label=OCC[r.key]||r.key;
+    return `<div class="rc-context" style="--tint:${recapColors[i%6]}">
+      <div class="rc-eyebrow">${recapIcon(icon)}${esc(label)}</div>
+      ${r.winners.map(w=>{const p=find(w.key);return photo(p,"rc-photo")+`<b>${esc(p.name)}</b><small>${esc(p.conc)}</small>`}).join("")}
+      <small>${r.winners.length>1?"各 ":""}${r.winners[0].days} 天／共 ${r.days} 天</small></div>`;
+  };
+  return `<div class="rc-situations">${rows.map(card).join("")}</div>`;
+}
+// 空白報告可選擇看範例。範例只用內建目錄，使用獨立年份與資料。
+function recapExample(perfumes){
+  const list=perfumes.slice(0,8);
+  const occasions=Object.keys(OCC), records=[];
+  for(let i=0;i<365;i++){
+    const date=new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10);
+    if(jitter(date+"skip")<-.23)continue;
+    const n=Math.min(list.length-1,Math.floor(Math.pow(.5+jitter(date+"scent"),2.1)*list.length));
+    const temp=Math.round(23-8*Math.cos(i/58)+6*jitter(date));
+    records.push({date,perfumeId:list[n].id,temp,occ:occasions[i%6],wet:i%5===0,
+      feedback:{fit:i%6===1?3:i%3?5:4,again:i%8?"yes":"no",power:i%9===0?"strong":i%4?"ok":"light",last:i%8===0?"short":i%3?"ok":"long"}});
+  }
+  return records;
+}
+function reportSheet(year=S.calMonth.slice(0,4),month=0,demo=false){
+  const perfumes=demo?Store.bundle.perfumes:S.perfumes;
+  const find=k=>perfumes.find(p=>p.id===k);
+  const today=demo?"2025-12-31":TODAY;
+  const x=CabinetInsights.annual(demo?recapExample(perfumes):S.wearList,perfumes,year,month,today,OCC,
     brand=>brandAlias(brand)||remoteCatalogQuery(brand.trim()));
   const period=year+" 年"+(month?` ${month} 月`:"全年");
-  const name=k=>shortName(byId(k));
-  const ranking=(title,rows,label)=>{
-    if (!rows.length) return "";
-    const lines=rows.map(row=>insightBar(label(row.key),`${row.days} 天`,row.days/rows[0].days));
-    return insightBox(title,lines.slice(0,5).join("")+(rows.length>5?
-      `<details class="disclosure"><summary>其餘 ${rows.length-5} 名</summary>${lines.slice(5).join("")}</details>`:""));
-  };
-  const breakdown=(title,rows,label,description)=>insightBox(title,(rows.map(row=>
-    `<div class="report-line"><span>${label(row.key)}</span><div>${row.winners.map(w=>name(w.key)).join("、")}
-      ${insightNote(`${row.winners.length>1?"各 ":""}${row.winners[0].days} 天／共 ${row.days} 天`)}</div></div>`).join("")||
-      insightNote("這段期間還沒有可用資料。"))+insightNote(description));
-  const {power,last,again}=x.answers;
-  const feedback=x.reviews?`<div class="measure"><span>平均適合度</span><b>${x.nFit?x.fit.toFixed(1)+" / 5 · "+x.nFit+" 筆":"未評分"}</b></div>
-    <div>想再噴 ${again.yes} 次 · 不想 ${again.no} 次</div>
-    <div>太淡 ${power.light} · 剛好 ${power.ok} · 太濃 ${power.strong}</div>
-    <div>留香不足 ${last.short} · 剛好 ${last.ok} · 持久 ${last.long}</div>`:
-    insightNote("在用香紀錄點「回饋」，就能追蹤濃淡、留香和再噴意願。");
-  const t=x.trend;
-  const change=t?[t.up,t.down].filter(Boolean).map(r=>`<div class="measure"><span>${esc(accName(r.key))}</span>
-    <b>${r.before} 天 → ${r.after} 天</b></div>`).join("")||"兩段期間的主調使用天數相同。":"";
-  const trend=t?insightNote(`比較最早與最近各 ${t.size} 個有香調資料的用香日。`)+change:
-    insightNote("累積至少 4 個有香調資料的用香日後，會比較前後兩段期間使用天數變化最大的香調。");
+  const persona=recapPersona(x), report={year,month,x,period,persona,find,demo};
+  let num=0;
+  const section=(title,body)=>`<section class="rc-box"><div class="rc-title"><i>${pad(++num)}</i><h4>${title}</h4></div>${body}</section>`;
   const bars=x.months.map((n,i)=>`<button type="button" data-act="report-month" data-v="${i+1}"
-    aria-label="${i+1} 月，用香 ${n} 天" aria-pressed="${i+1===month}" ${year===TODAY.slice(0,4)&&i+1>+TODAY.slice(5,7)?"disabled":""}>
-    <span>${n||"–"}</span><i style="height:${Math.max(2,n*56/Math.max(1,...x.months))}px"></i><span>${i+1}月</span></button>`).join("");
-  openSheet(`<h3>年度報告</h3><div class="insight-box">
-    <div class="measure"><select id="report-year" class="insight-select" aria-label="報告年份">
-      ${x.years.map(y=>`<option value="${y}" ${y===year?"selected":""}>${y} 年</option>`).join("")}</select>
-      <button type="button" class="chip" data-act="report-month" data-v="0" aria-pressed="${!month}">看全年</button></div>
-    <div class="small muted">每月用香天數 · 點月份看當月排行</div>
-    <div class="report-months">${bars}</div></div>
-    <div><b>${period} · ${x.days} 天 · ${x.top.length} 支</b>
-    ${insightNote(`共 ${x.rows} 筆紀錄。同一天同一項目只計 1 天，回饋按筆計。`+
-      (x.missing?`有 ${x.missing} 筆找不到原香水，保留在總天數和回饋中。`:""))}</div>
-    ${!x.rows?insightBox("這段期間還沒有用香紀錄","可以從「今日」記錄用香，或在「紀錄」補記之前用過的香水。"):
-      ranking("最常用的香水",x.top,name)+ranking("最常用的品牌",x.brands,esc)+ranking("最常用的主調",x.families,k=>esc(accName(k)))+
-      breakdown("不同體感溫度下最常用",x.temps,esc,`行程採平均體感。已排除 ${x.skipped} 筆缺少溫度或僅有估算的紀錄。`)+
-      breakdown("各場合最常用",x.occ,k=>OCC[k],"僅計入有填寫場合的紀錄。")+
-      insightBox("用香偏好變化",trend)+insightBox(`穿香回饋 · ${x.reviews} 筆`,feedback)}`);
+    aria-label="${i+1} 月，用香 ${n} 天" aria-pressed="${i+1===month}" ${year===today.slice(0,4)&&i+1>+today.slice(5,7)?"disabled":""}>
+    <span>${n||"–"}</span><i style="height:${Math.max(2,n*48/Math.max(1,...x.months))}px"></i><span>${i+1}月</span></button>`).join("");
+  const tiles=[["calendar","用香天數",x.days,"天"],["bottle","使用香水",x.top.length,"支"],
+    ["book","用香紀錄",x.rows,"筆"],["star","平均適合度",x.nFit?x.fit.toFixed(1):"—",x.nFit?"/ 5":"未評分"]];
+  const summary=`<div class="rc-grid">${tiles.map(([icon,title,value,unit])=>`<div><div class="rc-eyebrow">${recapIcon(icon)}${title}</div><strong>${value}</strong><small>${unit}</small></div>`).join("")}</div>`;
+  openSheet(`<div class="recap">
+    <div class="rc-row"><h3>年度報告</h3>${x.rows?`<button type="button" class="chip rc-save" id="rc-save">${recapIcon("save")}儲存長圖</button>`:""}</div>
+    ${demo?`<div class="rc-demo">範例資料 · 不會寫入你的紀錄 <button class="chip" data-act="report">返回我的報告</button></div>`:""}
+    <div class="rc-row"><select id="report-year" class="insight-select" data-demo="${demo}" aria-label="報告年份" ${demo?"disabled":""}>
+    ${x.years.map(y=>`<option value="${esc(y)}" ${y===year?"selected":""}>${esc(y)} 年</option>`).join("")}</select>
+    ${month?`<b>${month} 月</b>`:""}<button class="chip" data-act="report-month" data-v="0" aria-pressed="${!month}">看全年</button></div>
+    <div id="rc-output" hidden></div>
+    ${recapHero(report)}${x.rows?summary:""}
+    ${x.missing?rcNote(`${x.missing} 筆紀錄找不到原香水，保留在總天數和回饋中。`):""}
+    <section class="rc-box"><div class="rc-row"><h4>每月用香天數</h4><small>點月份看當月</small></div>
+    <div class="rc-months">${bars}</div></section>
+    ${!x.rows?`<section class="rc-box"><h4>這段期間還沒有用香紀錄</h4>從「今日」記錄用香，或在「紀錄」補記之前用過的香水。
+    ${!demo&&Store.bundle?.perfumes?.length?'<button class="chip" data-act="report-demo">預覽範例報告</button>':""}</section>`:
+      (x.top.length?section("最常用的香水",recapPodium(report)+rcNote("同一天使用同一支香水只計一天，天數相同則並列。")):"")+
+      section("用香日曆",recapHeat(x,year,month,today))+
+      section("最常用的品牌",recapBrands(x.brands))+
+      section("最常用的主調",recapRadar(x))+
+      section("不同體感溫度下最常用",recapContexts([...x.temps,...x.wet],find)+rcNote(`行程採平均體感。已排除 ${x.skipped} 筆缺少溫度或僅有估算的紀錄。${x.wet.length?"雨濕含高濕度或高降雨機率的紀錄，可與溫度分類重疊。":""}`))+
+      section("各場合最常用",recapContexts(x.occ,find)+rcNote("僅計入有填寫場合的紀錄。"))+
+      section("用香偏好變化",recapTrend(x,month))+
+      section(`穿香回饋 · ${x.reviews} 筆`,recapFeedback(x))+
+      `<section class="rc-persona"><div class="rc-eyebrow">${recapIcon("star")}${month?"本月":"年度"}用香人格</div>
+       <h4>${esc(persona.title)}</h4><p>${esc(persona.text)}</p></section>`}
+    </div>`);
   $("#report-year").onchange=e=>reportSheet(e.target.value);
+  if(x.rows)$("#rc-save").onclick=e=>saveRecap(report,e.currentTarget);
+}
+// 以本機 Canvas 排版，避免截到介面、私人筆記或雲端帳戶。跨來源瓶照只用可安全匯出的版本。
+async function recapBottle(p){
+  const url=imgUrl(p);
+  if(!url)return null;
+  try{
+    const image=await loadPhoto(url,true);
+    const id=url.match(/\.(\d+)\.jpg$/)?.[1];
+    if(!BOTTLE_MASKS.has(id))return image;
+    const mask=await loadPhoto("./bottle-masks/"+id+".png",true);
+    const cv=document.createElement("canvas");
+    cv.width=300;cv.height=400;
+    const c=cv.getContext("2d");
+    c.drawImage(image,0,0,300,400);
+    c.globalCompositeOperation="destination-in";
+    c.drawImage(mask,0,0,300,400);
+    return cv;
+  }catch{return null}
+}
+async function recapPoster({period,month,persona,x,find,demo},dark){
+  const photos=await Promise.all(x.top.slice(0,3).map(r=>recapBottle(find(r.key))));
+  const cv=document.createElement("canvas"),scale=2,W=500;
+  const padX=30,right=W-padX;
+  const ink=dark?"#fff3d9":"#2f261d",muted=dark?"#d2bea0":"#705f4d",gold=dark?"#e7be77":"#80561f";
+  const paper=dark?"#1e1b17":"#faf5e9",rule=dark?"#534939":"#e6dbc7";
+  const c=cv.getContext("2d");
+  // 同一份排版先量高度，再繪製，避免長名稱或資料不足時產生空白頁。
+  function draw(paint){
+    let y=0;
+    function box(x0,y0,w,h,color){
+      if(!paint)return;
+      c.fillStyle=color;c.fillRect(x0,y0,w,h);
+    }
+    function label(s,x0,y0,size=16,color=ink,align="left",max=440,bold=false){
+      if(!paint)return;
+      c.textAlign=align;c.fillStyle=color;
+      c.font=(bold?"bold ":"")+size+'px "PingFang TC","Noto Sans TC",sans-serif';
+      let value=String(s);
+      if(c.measureText(value).width>max){
+        const chars=Array.from(value);
+        while(chars.length && c.measureText(chars.join("")+"…").width>max)chars.pop();
+        value=chars.join("")+"…";
+      }
+      c.fillText(value,x0,y0);
+    }
+    function heading(s){
+      y+=24;box(padX,y,440,1,rule);y+=34;
+      label(s,padX,y,21,ink,"left",440,true);y+=15;
+    }
+    function bottle(i,cx,base,height){
+      if(!paint)return;
+      const image=photos[i];
+      if(!image){
+        box(cx-11,base-75,22,13,"#a99065");box(cx-5,base-62,10,9,"#a99065");
+        box(cx-24,base-54,48,54,"#c9a96f");box(cx-17,base-39,34,20,"#fff6dd");
+        label(i+1,cx,base-24,12,"#503e29","center");return;
+      }
+      const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+      const ratio=Math.min(height/h,105/w);
+      c.drawImage(image,cx-w*ratio/2,base-h*ratio,w*ratio,h*ratio);
+    }
+    box(0,0,W,cv.height/scale,paper);
+    box(0,0,W,205,"#30251c");
+    box(30,24,44,2,"#e5c482");
+    label((demo?"範例資料  ·  ":"")+period+"  /  我的香水櫃",30,53,16,"#efd69e");
+    const lead=x.leaders[0],single=x.leaders.length===1;
+    if(single)bottle(0,401,178,116);
+    label(lead?(month?"本月代表香水":"年度代表香水"):"用香回顧",30,92,16,"#efd69e");
+    label(single?find(lead.key).name:lead?x.leaders.length+" 支並列第一":period,30,130,26,"#fff8e9","left",single?304:430,true);
+    if(lead)label((single?"":"各 ")+lead.days+" 天  ·  占用香日 "+Math.round(100*lead.days/x.days)+"%",30,168,17,"#ffe5b1");
+    y=255;
+    [x.days,x.top.length,x.rows,x.nFit?x.fit.toFixed(1):"—"].forEach((n,i)=>{
+      const center=83+i*111;label(n,center,y,27,gold,"center",102,true);
+      label(["用香天數","香水支數","紀錄筆數","適合度 / 5"][i],center,y+27,15,muted,"center");
+    });y+=38;
+    if(x.top.length){
+      heading("最常用的香水");
+      const top=x.top.slice(0,3),total=top.length;
+      top.forEach((r,i)=>{
+        const rank=x.top.findIndex(t=>t.days===r.days)+1,p=find(r.key);
+        const pos=total===3&&top[0].days!==top[1].days?[1,0,2][i]:i;
+        const center=padX+440*(pos+.5)/total;
+        bottle(i,center,y+121,rank===1?110:90);
+        box(center-63,y+132,126,28,["#e1bf77","#c9ced1","#d6ab84"][rank-1]);
+        label("第 "+rank+" 名 · "+r.days+" 天",center,y+152,14,"#362819","center");
+        label(p.name,center,y+185,15,ink,"center",141,true);
+        label(p.conc||p.brand,center,y+206,13,muted,"center",141);
+      });
+      y+=216;
+      for(const r of x.top.slice(3,5)){
+        y+=29;label(shortPosterName(r),padX,y,16,ink,"left",353);label(r.days+" 天",right,y,16,gold,"right");
+      }
+    }
+    if(!month){
+      heading("每月用香天數");
+      x.months.forEach((n,i)=>{
+        const pos=48+36.5*i,h=n*80/Math.max(1,...x.months);
+        box(pos-9,y+110-h,18,h,"#c39854");
+        label(n||"–",pos,y+101-h,14,ink,"center");label((i+1)+"月",pos,y+134,13,muted,"center");
+      });y+=140;
+    }
+    function shortPosterName(r){
+      const p=find(r.key);return [p.name,p.conc].filter(Boolean).join(" · ");
+    }
+    function bars(title,rows,key){
+      if(!rows.length)return;
+      heading(title);
+      rows.slice(0,5).forEach((r,i)=>{
+        y+=26;label(key(r.key),padX,y,16,ink,"left",350);label(r.days+" 天",right,y,16,gold,"right");
+        y+=10;box(padX,y,440,6,rule);box(padX,y,440*r.days/rows[0].days,6,recapColors[i]);y+=8;
+      });
+    }
+    bars("偏愛的品牌",x.brands,k=>k);bars("最常用的主調",x.families,accName);
+    const scenes=[...x.occ,...x.temps,...x.wet];
+    if(scenes.length){
+      heading("場合與天氣");
+      scenes.forEach(r=>{
+        y+=29;
+        label(OCC[r.key]||r.key,padX,y,15,muted,"left",122);
+        label(r.winners.length>1?r.winners.length+" 支並列":shortPosterName(r.winners[0]),158,y,15,ink,"left",228);
+        label((r.winners.length>1?"各 ":"")+r.winners[0].days+" 天",right,y,15,gold,"right");
+      });
+    }
+    if(x.reviews){
+      heading("穿香回饋 · "+x.reviews+" 筆");
+      const {again,power,last}=x.answers;
+      for(const line of [`想再噴 ${again.yes} 次　不想 ${again.no} 次`,`太淡 ${power.light}　剛好 ${power.ok}　太濃 ${power.strong}`,`留香不足 ${last.short}　剛好 ${last.ok}　持久 ${last.long}`]){
+        y+=27;label(line,padX,y,16);
+      }
+    }
+    y+=32;const lines=persona.text.match(/.{1,25}/gu)||[];
+    box(0,y,W,136+lines.length*26,"#30251c");
+    label(month?"本月用香人格":"年度用香人格",30,y+36,15,"#e5c482");
+    label(persona.title,30,y+74,26,"#ffe6aa","left",440,true);y+=88;
+    for(const line of lines){y+=26;label(line,30,y,16,"#fff6e5")}
+    return y+48;
+  }
+  cv.width=W*scale;cv.height=draw(false)*scale;
+  c.scale(scale,scale);draw(true);
+  const blob=await new Promise(resolve=>cv.toBlob(resolve,"image/png"));
+  cv.width=cv.height=1;
+  if(!blob)throw new Error("empty poster");
+  return {blob,fallback:photos.some(p=>!p)};
+}
+async function saveRecap(report,button){
+  const output=$("#rc-output"),label=button.innerHTML;
+  button.disabled=true;button.textContent="製作中…";
+  try{
+    const dark=getComputedStyle(button).colorScheme==="dark";
+    const {blob,fallback}=await recapPoster(report,dark);
+    if(!output.isConnected||$("#sheet").hidden)return;
+    const name=(report.demo?"範例-":"")+"香水櫃-"+report.year+(report.month?"-"+pad(report.month):"")+".png";
+    const src=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);
+    });
+    if(!output.isConnected||$("#sheet").hidden)return;
+    output.hidden=false;
+    output.innerHTML=`<div class="rc-box"><div class="rc-row"><a class="chip" download="${esc(name)}" href="${src}">下載圖片</a>
+      <button type="button" class="chip" id="rc-hide">收起長圖</button></div>
+      ${rcNote("iPhone 可長按圖片儲存到相簿。"+(fallback?"部分瓶照無法匯出，已用瓶身圖示代替。":""))}
+      <img class="rc-poster" alt="用香回顧長圖" src="${src}"></div>`;
+    output.querySelector("#rc-hide").onclick=()=>{output.hidden=true;output.replaceChildren()};
+    $("#sheet-scroll").scrollTop=0;
+    if(!navigator.maxTouchPoints)output.querySelector("a").click();
+  }catch{toast("長圖製作失敗，請重新開啟報告再試。")}
+  finally{button.disabled=false;button.innerHTML=label}
 }
 
 function missingData(p){
@@ -4097,12 +4532,13 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v, id = b.dataset.id;
   switch (a) {
+    case "report-demo": reportSheet("2025",0,true); break;
     case "pairing": case "purchase": case "report": case "report-month":
       if (!globalThis.CabinetInsights) {toast("分析工具載入失敗，請重新整理");break}
       if (a==="pairing") pairingSheet();
       else if (a==="purchase") purchaseSheet(id);
       else if (a==="report") reportSheet();
-      else reportSheet($("#report-year").value,Number(v));
+      else reportSheet($("#report-year").value,Number(v),$("#report-year").dataset.demo==="true");
       break;
     case "purchase-new": editSheet(null,{own:"wish"}); break;
     case "route": routeEditor(); break;

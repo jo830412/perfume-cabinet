@@ -368,3 +368,38 @@ test("analysis before saving recognizes an alias, handles text-only notes and ne
   assert.doesNotMatch(partial,/暫不評分/);
   assert.equal(JSON.stringify(a.Store.data),snapshot);
 });
+
+test("annual calendar and radar dedupe days, include leap day, and preserve a tied lead",()=>{
+  const a=setup();
+  const perfumes=[{id:"a",name:"<A>",brand:"One",families:["green"]},{id:"b",name:"B",brand:"Two",families:["tea"]}];
+  const uses=[{date:"2024-02-29",perfumeId:"a",occ:"office",wet:true,temp:16},
+    {date:"2024-02-29",perfumeId:"a",occ:"office",wet:true,temp:16},
+    {date:"2024-02-29",perfumeId:"b",occ:"date",wet:true,guessed:true},
+    {date:"2024-02-30",perfumeId:"b"},{date:"2024-02-08",perfumeId:"b",del:true}];
+  const x=insights.annual(uses,perfumes,"2024",2,a.TODAY,{office:"上班",date:"約會"},s=>s);
+  assert.deepEqual(x.daily,{"2024-02-29":3});
+  assert.equal(x.leaders.length,2);
+  assert.equal(x.wet[0].winners.length,1);
+  assert.equal(x.axes.find(g=>g.keys.includes("tea")).days,1);
+  assert.equal(x.series[0].values.length,29);
+  assert.equal(x.series[0].values[28],1);
+  a.S.perfumes=perfumes;a.S.wearList=uses;
+  a.reportSheet("2024",2);
+  const page=a.$("#sheet-body").innerHTML;
+  assert.match(page,/2 支並列第一/);
+  assert.match(page,/\&lt;A\&gt;/);
+  assert.match(page,/香氣探索中/);
+  assert.doesNotMatch(page,/NaN|undefined|<A>/);
+});
+test("recap example and empty report do not add records or change saved data",()=>{
+  const a=setup(),saved=JSON.stringify(a.Store.data);
+  a.reportSheet("2026");assert.match(a.$("#sheet-body").innerHTML,/預覽範例報告/);
+  for(const month of [0,2]){
+    a.reportSheet("2025",month,true);
+    const html=a.$("#sheet-body").innerHTML;
+    for(const label of ["範例資料","儲存長圖","用香日曆","品牌使用天數占比","最常用的主調","主調用香趨勢","用香人格","rc-podium","rc-context"])assert.ok(html.includes(label),label);
+    assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  }
+  assert.equal(JSON.stringify(a.Store.data),saved);
+  assert.equal(a.S.wearList.length,0);
+});
