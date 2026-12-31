@@ -1,0 +1,2 @@
+# 中央氣象署舊授權碼：2026-12-22 已改用 GitHub Secret，2026-12-31 確認舊授權碼已失效（氣象署回應 401）。只忽略這一個 commit 的這一行。
+cba1f7c99116ad66a4775e1825ba760e93fbf376:index.html:generic-api-key:360
